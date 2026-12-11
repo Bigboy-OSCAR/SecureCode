@@ -25,6 +25,7 @@ const omissionLabels: Record<string, string> = {
 interface LiveContextPanelProps {
     api: ApiHttpClient;
     connected: boolean;
+    modelLoading?: boolean;
     workspaceId: WorkspaceId | null;
     sessionId: SessionId | null;
     index: IndexStatusResponse | null;
@@ -35,13 +36,14 @@ interface LiveContextPanelProps {
 export function LiveContextPanel({
     api,
     connected,
+    modelLoading = false,
     workspaceId,
     sessionId,
     index,
     pointerContextRef,
     onSourceChanged,
 }: LiveContextPanelProps): React.JSX.Element {
-    const workflow = useLiveContextWorkflow(api, workspaceId, sessionId, index, pointerContextRef);
+    const workflow = useLiveContextWorkflow(api, workspaceId, sessionId, index, pointerContextRef, modelLoading);
     const searchable = Boolean(index?.searchable && index.index_status !== "stale");
     const koreanOnlyQuery = /[\uac00-\ud7af]/u.test(workflow.query) && !/[A-Za-z0-9_]/u.test(workflow.query);
     const sourceChanged = workflow.errorCode === "SOURCE_CHANGED";
@@ -65,6 +67,11 @@ export function LiveContextPanel({
                 />
             </div>
             {!workspaceId ? <p role="status">R0 검색과 예산 미리보기를 위해 프로젝트를 등록하세요.</p> : null}
+            {modelLoading ? (
+                <p role="status">
+                    모델을 불러오는 중입니다. 준비가 끝나면 원문 검색·묶음 읽기·예산 계산을 사용할 수 있습니다.
+                </p>
+            ) : null}
             {index?.index_status === "stale" ? (
                 <Alert title="색인이 오래되었습니다" variant="warning">
                     프로젝트 파일이 바뀌었습니다. 색인을 다시 만든 뒤 검색하세요.
@@ -74,7 +81,7 @@ export function LiveContextPanel({
                 className="stack-form"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    void workflow.searchSymbols();
+                    if (!modelLoading) void workflow.searchSymbols();
                 }}
             >
                 <InputField
@@ -91,7 +98,10 @@ export function LiveContextPanel({
                         R0 TF-IDF는 한국어를 번역하지 않습니다. 함수·클래스 식별자나 파일명을 추가하세요.
                     </p>
                 ) : null}
-                <Button type="submit" disabled={!connected || !searchable || !workspaceId || workflow.busy !== null}>
+                <Button
+                    type="submit"
+                    disabled={!connected || !searchable || !workspaceId || modelLoading || workflow.busy !== null}
+                >
                     {workflow.busy === "search" ? "R0 검색 중…" : "원문 심볼 검색"}
                 </Button>
             </form>
@@ -124,7 +134,7 @@ export function LiveContextPanel({
                     {workflow.searchCursor ? (
                         <Button
                             type="button"
-                            disabled={!connected || workflow.busy !== null}
+                            disabled={!connected || modelLoading || workflow.busy !== null}
                             onClick={() => void workflow.searchNext()}
                         >
                             다음 R0 검색 후보
@@ -132,7 +142,7 @@ export function LiveContextPanel({
                     ) : null}
                     <Button
                         type="button"
-                        disabled={!connected || workflow.busy !== null || !workflow.selectedCandidateId}
+                        disabled={!connected || modelLoading || workflow.busy !== null || !workflow.selectedCandidateId}
                         onClick={() => void workflow.readBundle()}
                     >
                         {workflow.busy === "bundle" ? "원문 묶음 읽는 중…" : "선택한 원문 묶음 읽기"}
@@ -172,7 +182,7 @@ export function LiveContextPanel({
                 className="stack-form"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    void workflow.previewPlan();
+                    if (!modelLoading) void workflow.previewPlan();
                 }}
             >
                 <TextAreaField
@@ -183,7 +193,10 @@ export function LiveContextPanel({
                     disabled={!connected || !sessionId || !searchable || workflow.busy !== null}
                     onChange={(event) => workflow.setPrompt(event.currentTarget.value)}
                 />
-                <Button type="submit" disabled={!connected || !sessionId || !searchable || workflow.busy !== null}>
+                <Button
+                    type="submit"
+                    disabled={!connected || !sessionId || !searchable || modelLoading || workflow.busy !== null}
+                >
                     {workflow.busy === "plan" ? "예산 계산 중…" : "컨텍스트 미리보기"}
                 </Button>
             </form>

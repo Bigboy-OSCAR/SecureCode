@@ -154,7 +154,7 @@ export async function assembleHost(options: HostAssemblyOptions): Promise<Assemb
                 hostConfig.modelId = profile.model_id;
                 runtimeConfig.providerBaseUrl = profile.baseUrl;
                 runtimeConfig.contextLimitTokens = profile.context_limit_tokens;
-                runtimeConfig.maxOutputTokens = Math.min(runtimeConfig.maxOutputTokens, 4096);
+                runtimeConfig.maxOutputTokens = profile.maxOutputTokens;
                 options.credentials.apiKey = profile.apiKey;
                 assembler.setModelBudget(runtimeConfig.contextLimitTokens, runtimeConfig.maxOutputTokens);
                 const nextRuntime = await options.runtimeFactory({
@@ -162,6 +162,7 @@ export async function assembleHost(options: HostAssemblyOptions): Promise<Assemb
                     providerId: hostConfig.providerId,
                     modelId: profile.model_id,
                     baseUrl: profile.baseUrl,
+                    localStudioTransport: profile.runtime === "lm-studio",
                     apiKey: profile.apiKey,
                     maxOutputTokens: runtimeConfig.maxOutputTokens,
                     gate: createModelRequestGate({

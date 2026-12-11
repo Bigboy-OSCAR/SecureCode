@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { test } from "node:test";
 import { ModelServers } from "../../src/app/models/modelServers.js";
 import type { ModelProfile } from "../../src/app/models/modelProfiles.js";
@@ -11,6 +13,7 @@ const profile: ModelProfile = {
     display_name: "Fixture",
     runtime: "lm-studio",
     context_limit_tokens: 32768,
+    maxOutputTokens: 8192,
     available: true,
     baseUrl: "http://127.0.0.1:1234/v1",
     modelPath: "fixture-model",
@@ -25,6 +28,40 @@ function entered() {
     });
     return { promise, signal: () => signal?.() };
 }
+
+test("llama startup waits for the selected model and refuses a healthy endpoint serving another model", async (t) => {
+    let ready = false;
+    let modelId = "unrelated";
+    let healthChecks = 0;
+    const server = createServer((request, response) => {
+        if (request.url === "/v1/models") {
+            response.end(JSON.stringify({ data: [{ id: modelId }] }));
+            return;
+        }
+        healthChecks += 1;
+        response.writeHead(ready ? 200 : 503).end();
+        ready = true;
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    const servers = new ModelServers();
+    t.after(async () => {
+        await servers.stop();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+    });
+    const llama: ModelProfile = { ...profile, runtime: "llama-cpp", baseUrl: `http://127.0.0.1:${address.port}/v1` };
+    ready = true;
+    await assert.rejects(servers.load(llama), /does not serve the selected model/);
+    assert.equal(healthChecks, 0);
+    ready = false;
+    modelId = llama.model_id;
+    await servers.load(llama);
+    assert.ok(healthChecks >= 2);
+    await servers.stop();
+    assert.equal(server.listening, true);
+});
 
 test("closing during a cold load aborts the official load signal and waits for cancellation", async () => {
     const started = entered();

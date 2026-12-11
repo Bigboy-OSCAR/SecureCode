@@ -1,0 +1,33 @@
+% Dependencies: tikz, kotex. The caption belongs to the enclosing figure.
+\begingroup
+\definecolor{rZeroInk}{HTML}{25384A}
+\definecolor{rZeroBlue}{HTML}{34679D}
+\definecolor{rZeroTeal}{HTML}{286D70}
+\begin{tikzpicture}[
+  x=1cm,y=1cm,font=\small,text=rZeroInk,
+  indexbox/.style={draw=rZeroBlue!67,fill=rZeroBlue!5,rounded corners=2pt,
+    text width=3.7cm,minimum height=1.17cm,align=center,inner sep=3.5pt},
+  querybox/.style={indexbox,draw=rZeroTeal!68,fill=rZeroTeal!5},
+  arrow/.style={->,>=stealth,semithick,draw=rZeroInk!77},
+  stage/.style={anchor=west,inner sep=0pt,font=\small\bfseries}]
+  \node[stage,text=rZeroBlue] at (0,3.75) {질문을 받기 전 · 색인 생성 및 갱신};
+  \node[indexbox] (source) at (2.0,2.84)
+    {\textbf{프로젝트 소스}\\파일별 선언과 위치 추출};
+  \node[indexbox] (graph) at (7.0,2.84)
+    {\textbf{참조 그래프}\\원자·확장 후보 구성};
+  \node[indexbox] (index) at (12.0,2.84)
+    {\textbf{R0 인덱스}\\후보 벡터와 원문 위치 보관};
+  \draw[arrow] (source) -- (graph);
+  \draw[arrow] (graph) -- (index);
+  \node[stage,text=rZeroTeal] at (0,1.40) {질문을 받은 뒤 · 원문 검색};
+  \node[querybox] (query) at (2.0,0.49)
+    {\textbf{사용자 질문}\\같은 IDF로 질문 벡터 계산};
+  \node[querybox] (rank) at (7.0,0.49)
+    {\textbf{후보 순위 계산}\\코사인 유사도로 정렬};
+  \node[querybox] (read) at (12.0,0.49)
+    {\textbf{선택한 심볼 원문}\\코드와 출처 위치};
+  \draw[arrow] (index.south) -- (12,1.79) -- (7,1.79) -- (rank.north);
+  \draw[arrow] (query) -- (rank);
+  \draw[arrow] (rank) -- (read);
+\end{tikzpicture}
+\endgroup

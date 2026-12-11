@@ -110,11 +110,10 @@ export class RunController {
             return;
         }
         const result = applyRunEvent(this.state, event, this.seenEventIds);
-        if (result.state !== this.state) {
-            this.publish(result.state);
-            if (!result.recoverSnapshot && event.type !== "stream.replay_unavailable") {
-                this.seenEventIds.add(event.event_id);
-            }
+        if (result.state === this.state) return;
+        this.publish(result.state);
+        if (!result.recoverSnapshot && event.type !== "stream.replay_unavailable") {
+            this.seenEventIds.add(event.event_id);
         }
         if (result.recoverSnapshot && this.state.snapshot) {
             void this.recoverSnapshot(this.state.snapshot.run_id, this.epoch);

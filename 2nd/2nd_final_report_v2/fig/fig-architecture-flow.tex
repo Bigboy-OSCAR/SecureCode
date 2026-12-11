@@ -1,0 +1,42 @@
+% Dependencies: tikz, kotex. System component message flow for Local Desk.
+\begingroup
+\definecolor{rZeroInk}{HTML}{25384A}
+\definecolor{rZeroBlue}{HTML}{34679D}
+\definecolor{rZeroTeal}{HTML}{286D70}
+\begin{tikzpicture}[
+  x=1cm,y=1cm,font=\footnotesize,text=rZeroInk,
+  comp/.style={draw=rZeroBlue!70,fill=rZeroBlue!6,rounded corners=2.5pt,
+    text width=3.15cm,minimum height=1.05cm,align=center,inner sep=4pt},
+  svc/.style={comp,draw=rZeroTeal!70,fill=rZeroTeal!6},
+  llm/.style={comp,draw=rZeroInk!65,fill=rZeroInk!5},
+  msg/.style={->,>=stealth,semithick,draw=rZeroInk!82},
+  ret/.style={->,>=stealth,semithick,dashed,draw=rZeroTeal!85},
+  lbl/.style={fill=white,inner sep=1.5pt,font=\scriptsize,align=center}]
+  % Component headers
+  \node[comp] (ui)   at (1.7, 5.4) {\textbf{브라우저 UI}\\(\texttt{apps/ui})};
+  \node[comp] (host) at (5.8, 5.4) {\textbf{Node Host}\\(\texttt{127.0.0.1:8787})};
+  \node[svc]  (ctx)  at (9.9, 5.4) {\textbf{Context Service}\\(\texttt{127.0.0.1:8788})};
+  \node[llm]  (llm)  at (14.0,5.4) {\textbf{로컬 LLM}\\(llama.cpp / MLX)};
+
+  % Lifelines
+  \draw[draw=rZeroInk!28,densely dotted,thick] (ui.south)   -- (1.7, 0.2);
+  \draw[draw=rZeroInk!28,densely dotted,thick] (host.south) -- (5.8, 0.2);
+  \draw[draw=rZeroInk!28,densely dotted,thick] (ctx.south)  -- (9.9, 0.2);
+  \draw[draw=rZeroInk!28,densely dotted,thick] (llm.south)  -- (14.0,0.2);
+
+  % 1. Run create
+  \draw[msg] (1.7, 4.45) -- node[lbl,above=1pt]{1. \texttt{POST /api/v1/.../runs}} (5.8, 4.45);
+  % 2. Context select (R0)
+  \draw[msg] (5.8, 3.85) -- node[lbl,above=1pt]{2. \texttt{POST /context/select}} (9.9, 3.85);
+  \draw[ret] (9.9, 3.40) -- node[lbl,below=1pt]{R0 후보 + 예산 계획} (5.8, 3.40);
+  % 3. SSE context_planned
+  \draw[ret] (5.8, 2.95) -- node[lbl,above=1pt]{3. SSE \texttt{run.context\_planned}} (1.7, 2.95);
+  % 4. Token request gate + LLM call
+  \draw[msg] (5.8, 2.35) -- node[lbl,above=1pt]{4. \texttt{POST /tokens/request}} (9.9, 2.35);
+  \draw[msg] (5.8, 1.80) -- node[lbl,above=1pt]{5. 최종 프롬프트 전송} (14.0, 1.80);
+  % 5. Tool / Pointer (optional loop) & Stream back
+  \draw[ret] (14.0, 1.20) -- node[lbl,above=1pt]{6. 응답 토큰 / 도구 호출} (5.8, 1.20);
+  % 6. SSE output_delta + citations
+  \draw[ret] (5.8, 0.65) -- node[lbl,above=1pt]{7. SSE \texttt{run.output\_delta} + 출처} (1.7, 0.65);
+\end{tikzpicture}
+\endgroup

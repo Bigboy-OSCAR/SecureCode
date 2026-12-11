@@ -333,6 +333,9 @@ test("dispose releases the event subscription so late events cannot update the v
     assert.equal(client.activeSubscriptionCount, 1);
     const before = controller.getSnapshot();
 
+    controller.receiveEvent({ ...fixtureAdapter.runStatusCancelled, run_id: "run_previous" });
+    assert.equal(client.activeSubscriptionCount, 1, "a late terminal event must not close the current run's stream");
+    assert.equal(client.snapshotReads, 0);
     controller.dispose();
     assert.equal(client.activeSubscriptionCount, 0);
     const output = fixtureAdapter.outputDelta;

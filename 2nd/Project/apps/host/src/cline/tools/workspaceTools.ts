@@ -3,7 +3,7 @@
  * the only tools the model sees. Reads are bounded and auto-approved; writes
  * and commands need a user approval whose review shows the exact input.
  */
-import { lstatSync, readdirSync, writeFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import type { AnswerCitation } from "@securecode/contracts";
 import type { ExecutorCapture, RuntimePointerService, RuntimeScope } from "../adapter/ports.js";
 import { refuseCommand } from "../permissions/commandPolicy.js";
@@ -12,11 +12,11 @@ import { runCommand } from "./commandRunner.js";
 import { OutputCapture } from "./outputCapture.js";
 import { runtimeReadTool, runtimeSearchTool } from "./runtimeTools.js";
 import { field, objectSchema, review, type ProjectTool } from "./toolSupport.js";
-import { resolveForRead, resolveForWrite, toRelative } from "./workspacePaths.js";
+import { resolveForRead, toRelative } from "./workspacePaths.js";
+import { writeFileTool } from "./writeFileTool.js";
 
 export type { ProjectTool } from "./toolSupport.js";
 
-const WRITE_MAX_BYTES = 1024 * 1024;
 const COMMAND_MAX_CHARS = 4000;
 const LIST_MAX_ENTRIES = 500;
 const LIST_SKIPPED = new Set([".git", ".securecode", "node_modules"]);
@@ -64,29 +64,6 @@ function listFilesTool(root: string): ProjectTool {
                     shown.join("\n") +
                     (entries.length > shown.length ? `\n[${entries.length - shown.length} more]` : "")
                 );
-            },
-        },
-    };
-}
-
-function writeFileTool(root: string): ProjectTool {
-    return {
-        requiresApproval: true,
-        review: (input) => {
-            const path = field(input, "path", true);
-            return review("file_change", `write ${path}`, field(input, "content", true), [path]);
-        },
-        refuse: () => null,
-        tool: {
-            name: "write_file",
-            description: "Create or replace a UTF-8 text file inside the workspace. Requires user approval.",
-            inputSchema: objectSchema({ path: { type: "string" }, content: { type: "string" } }, ["path", "content"]),
-            execute: async (input) => {
-                const content = field(input, "content", true);
-                if (Buffer.byteLength(content, "utf8") > WRITE_MAX_BYTES) throw new Error("file content exceeds 1 MiB");
-                const target = resolveForWrite(root, field(input, "path", true));
-                writeFileSync(target, content, "utf8");
-                return `wrote ${toRelative(root, target)} (${lstatSync(target).size} bytes)`;
             },
         },
     };

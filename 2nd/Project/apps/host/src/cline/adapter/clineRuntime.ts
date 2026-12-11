@@ -13,9 +13,12 @@ import { createRuntimePointerHooks } from "../plugins/runtimePointerPlugin.js";
 import type { ContextServiceClient } from "../../context-client/ports.js";
 import type { SessionContextStore } from "../context/sessionContext.js";
 import { ALLOWED_TOOL_NAMES, buildSessionTools, sessionToolSchema } from "../tools/sessionTools.js";
+import { ToolInputFieldError } from "../tools/toolSupport.js";
 import { sessionToolOptions } from "./sessionToolOptions.js";
 import type { ModelRequestGate, RuntimePointerService, ToolResultTransformer } from "./ports.js";
 import { createGatedFetch } from "./requestGateFetch.js";
+import { providerSystemPrompt } from "./providerToolSchema.js";
+import { StudioTransport } from "./studioTransport.js";
 import type { AgentRuntime, PromptCosts, TurnListener, TurnOutcome, TurnRequest } from "./runtimePort.js";
 import { buildStartInput, SYSTEM_PROMPT } from "./sessionConfig.js";
 import { turnStorage, type ActiveTurn } from "./turnContext.js";
@@ -42,6 +45,7 @@ export interface ClineRuntimeOptions {
     maxCapturedBytes?: number;
     /** Provider transport behind the gate; tests inject a scripted provider here. */
     providerFetch?: typeof fetch;
+    localStudioTransport?: boolean;
     /** context-service capabilities behind the Source/R0/PDF tools (3.6). */
     contextClient: ContextServiceClient;
     /** Per-session pointers, shown ranges and last request messages for the Selector. */
@@ -59,6 +63,7 @@ export class ClineAgentRuntime implements AgentRuntime {
     private constructor(
         private readonly core: ClineCore,
         private readonly options: ClineRuntimeOptions,
+        private readonly studioTransport?: StudioTransport,
     ) {
         this.unsubscribe = core.subscribe((event) => {
             const mapped = mapCoreEvent(event);
@@ -68,6 +73,7 @@ export class ClineAgentRuntime implements AgentRuntime {
 
     static async create(options: ClineRuntimeOptions): Promise<ClineAgentRuntime> {
         const runtime: { instance?: ClineAgentRuntime } = {};
+        const transport = options.localStudioTransport && !options.providerFetch ? new StudioTransport() : undefined;
         const core = await ClineCore.create({
             clientName: "securecode-host",
             distinctId: "securecode-host",
@@ -77,7 +83,7 @@ export class ClineAgentRuntime implements AgentRuntime {
                 ? {
                       fetch: createGatedFetch({
                           gate: options.gate,
-                          baseFetch: options.providerFetch ?? fetch,
+                          baseFetch: options.providerFetch ?? transport?.fetch ?? fetch,
                           providerId: options.providerId,
                           modelId: options.modelId,
                           maxOutputTokens: options.maxOutputTokens,
@@ -92,8 +98,11 @@ export class ClineAgentRuntime implements AgentRuntime {
                         ? runtime.instance.requestApproval(request)
                         : Promise.resolve({ approved: false, reason: "host is starting" }),
             },
+        }).catch(async (error: unknown) => {
+            await transport?.dispose();
+            throw error;
         });
-        runtime.instance = new ClineAgentRuntime(core, options);
+        runtime.instance = new ClineAgentRuntime(core, options, transport);
         return runtime.instance;
     }
 
@@ -185,7 +194,7 @@ export class ClineAgentRuntime implements AgentRuntime {
     }
 
     private systemPrompt(): string {
-        return this.options.systemPrompt ?? SYSTEM_PROMPT;
+        return providerSystemPrompt(this.options.systemPrompt ?? SYSTEM_PROMPT, this.options);
     }
 
     async abortTurn(sessionId: string, reason: string, runId?: string): Promise<void> {
@@ -219,7 +228,7 @@ export class ClineAgentRuntime implements AgentRuntime {
     async dispose(): Promise<void> {
         for (const sessionId of this.sessions.keys()) this.options.broker.cancelSession(sessionId);
         this.unsubscribe();
-        await this.core.dispose("securecode host shutdown");
+        await Promise.all([this.studioTransport?.dispose(), this.core.dispose("securecode host shutdown")]);
     }
 
     private sessionFor(request: TurnRequest): SessionState {
@@ -261,8 +270,8 @@ export class ClineAgentRuntime implements AgentRuntime {
         try {
             refusal = tool.refuse(request.input);
             review = tool.review(request.input);
-        } catch {
-            refusal = "tool input is invalid";
+        } catch (error) {
+            refusal = error instanceof ToolInputFieldError ? error.message : "tool input is invalid";
         }
         if (refusal || !review) {
             turn.listener({

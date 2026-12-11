@@ -17,6 +17,7 @@ export function useLiveContextWorkflow(
     sessionId: SessionId | null,
     index: IndexStatusResponse | null,
     pointerContextRef: SelectedPointerContextRef | null,
+    modelLoading = false,
 ): {
     query: string;
     prompt: string;
@@ -63,7 +64,7 @@ export function useLiveContextWorkflow(
         return () => {
             requestSequence.current += 1;
         };
-    }, [workspaceId, sessionId, indexRevision, pointerContextKey]);
+    }, [workspaceId, sessionId, indexRevision, pointerContextKey, modelLoading]);
 
     const searchSymbols = async (): Promise<void> => {
         if (!workspaceId || !indexRevision || !index?.searchable || index.index_status === "stale") {

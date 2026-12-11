@@ -1,6 +1,6 @@
 """PDF 파싱 job(4.9): 같은 원본 해시·파서 버전은 같은 job을 재사용하고, 결과는 페이지 캐시에 둔다.
 
-job ID는 (workspace, source, 원본 SHA-256, 파서 버전)에서 결정적으로 만든다. 같은 요청을 다시 보내면
+job ID는 (revision을 포함한 Source Pointer, 원본 SHA-256, 파서 버전)에서 결정적으로 만든다. 같은 요청을 다시 보내면
 같은 job을 돌려준다(멱등). 원본은 서비스 작업 폴더로 복사하며 SHA-256을 확인한 뒤 격리 프로세스로
 파싱한다. 시간 초과는 failed/timeout(캐시하지 않음), 취소는 결과 없이 정리한다.
 """
@@ -96,16 +96,15 @@ class PdfJobs:
             raise ServiceError(
                 ErrorCode.UNSUPPORTED_FORMAT, "PDF Source가 아닙니다.", {"reason": "not_pdf"}
             )
-        identity = f"{workspace_id}|{record.source_id}|{record.fingerprint}|{PARSER_VERSION}"
+        identity = f"{record.pointer}|{record.fingerprint}|{PARSER_VERSION}"
         job_id = "pdf_" + hashlib.sha256(identity.encode()).hexdigest()[:40]
         key = cache_key(record.fingerprint, PARSER_VERSION)
         with self._lock:
             job = self._jobs.get(job_id)
-            retry = job is not None and job.state == "failed" and self._cache.load(key) is None
-            if job is None or job.state == "stale" or retry:
+            if job is None or job.state not in ("queued", "running"):
+                cached = self._cache.load(key)
                 job = PdfJob(job_id, workspace_id, record.pointer, key, record.fingerprint)
                 self._jobs[job_id] = job
-                cached = self._cache.load(key)
                 if cached is None:
                     self._executor.submit(self._run, job)
                 else:

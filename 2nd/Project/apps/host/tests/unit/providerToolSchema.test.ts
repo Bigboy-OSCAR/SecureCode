@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { normalizeProviderTools } from "../../src/cline/adapter/providerToolSchema.js";
+import { normalizeProviderRequest, QWEN_STUDIO_MODEL } from "../../src/cline/adapter/providerToolSchema.js";
 import { createGatedFetch } from "../../src/cline/adapter/requestGateFetch.js";
 
 test("counts and sends the same simplified tool grammar while preserving user data and original schemas", async () => {
@@ -49,5 +49,17 @@ test("counts and sends the same simplified tool grammar while preserving user da
     assert.equal(simplified.tools[0]?.function.parameters.properties.query.minLength, 1);
     assert.equal(simplified.messages[0]?.content, "maxLength is 2000");
     assert.equal(original.tools[0]?.function.parameters.properties.query.maxLength, 2000);
-    assert.equal(normalizeProviderTools(body, "anthropic"), body);
+    assert.equal(normalizeProviderRequest(body, "anthropic", "local"), body);
+});
+
+test("Studio counts and sends visible assistant history without replaying abandoned private drafts", () => {
+    const call = { id: "one", type: "function", function: { name: "write_file", arguments: "{}" } };
+    const user = { role: "user", content: "Please revise this file." };
+    const assistant = { role: "assistant", content: "", tool_calls: [call] };
+    const tool = { role: "tool", tool_call_id: "one", content: "missing content" };
+    const body = JSON.stringify({ messages: [user, { ...assistant, reasoning_content: "abandoned draft" }, tool] });
+    assert.deepEqual(JSON.parse(normalizeProviderRequest(body, "openai-compatible", QWEN_STUDIO_MODEL)), {
+        messages: [user, assistant, tool],
+    });
+    assert.equal(normalizeProviderRequest(body, "openai-compatible", "qwen2.5-7b-instruct"), body);
 });

@@ -114,6 +114,29 @@ it("rejects and approves file writes by approval id and digest, refusing late de
     }
 });
 
+it("reports missing write arguments before approval and preserves the original file", async () => {
+    const host = await startSdkHost([
+        toolUse("toolu_empty", "write_file", {}),
+        toolUse("toolu_no_content", "write_file", { path: "notes.txt" }),
+        { text: "No file written." },
+    ]);
+    try {
+        const run = await createRun(host, await createSession(host), "edit notes.txt");
+        const done = await host.client.waitFor(run.run_id, isFinished);
+        assert.deepEqual(
+            done.tool_calls.map((tool) => [tool.phase, tool.summary]),
+            [
+                ["failed", 'refused: tool input field "path" must be a string'],
+                ["failed", 'refused: tool input field "content" must be a string'],
+            ],
+        );
+        assert.equal(done.approval_history?.length ?? 0, 0);
+        assert.equal(readFileSync(join(host.workspaceRoot, "notes.txt"), "utf8"), "hello from the workspace\n");
+    } finally {
+        await host.close();
+    }
+});
+
 it("expires an unanswered approval without running the tool", async () => {
     const host = await startSdkHost(
         [toolUse("toolu_cmd", "run_command", { command: "echo should-not-run > ran.txt" }), { text: "gave up" }],

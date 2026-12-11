@@ -27,7 +27,7 @@ export interface ProviderCredentials {
     apiKey: string | null;
 }
 
-function readInteger(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number, max: number): number {
+export function readInteger(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number, max: number): number {
     const raw = env[name]?.trim();
     if (!raw) return fallback;
     const value = Number(raw);

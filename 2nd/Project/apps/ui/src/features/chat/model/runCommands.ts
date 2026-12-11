@@ -12,7 +12,7 @@ import type {
 import type { RunClient } from "../../../api/runClient.js";
 import { createIdempotencyKey } from "../../../api/runClient.js";
 import { formatApiFailure } from "../../../api/apiErrors.js";
-import { isCancelable, toApprovalOutcomeStatus } from "./runCommandPolicy.js";
+import { isCancelable, isRejectedRequest, toApprovalOutcomeStatus } from "./runCommandPolicy.js";
 import { isTerminalRunStatus, type RunViewState } from "./runState.js";
 
 interface PendingCreate {
@@ -110,6 +110,7 @@ export class RunCommands {
             })
             .catch((error: unknown) => {
                 if (this.host.isCurrent(epoch)) {
+                    if (isRejectedRequest(error)) this.pendingCreate = null;
                     this.host.publish({
                         ...this.host.getState(),
                         operation: null,

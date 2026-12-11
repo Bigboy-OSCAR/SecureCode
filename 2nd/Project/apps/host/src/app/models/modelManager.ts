@@ -29,15 +29,18 @@ export class ModelManager {
         return this.status === "loading";
     }
 
-    savedSelection(): string | null {
+    startupSelection(configuredId: string): string | null {
+        const available = this.options.profiles.filter((profile) => profile.available);
         try {
             const saved = JSON.parse(readFileSync(this.options.selectionFile, "utf8")) as { model_id?: string };
-            return this.options.profiles.some((profile) => profile.model_id === saved.model_id)
-                ? saved.model_id!
-                : null;
+            const savedProfile = available.find((profile) => profile.model_id === saved.model_id);
+            if (savedProfile) return savedProfile.model_id;
         } catch {
-            return null;
+            // First launch or an unreadable preference: try the configured model.
         }
+        return (
+            available.find((profile) => profile.model_id === configuredId)?.model_id ?? available[0]?.model_id ?? null
+        );
     }
 
     snapshot(): ModelListResponse {

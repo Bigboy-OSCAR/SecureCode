@@ -41,6 +41,7 @@ export function DeskChat({
     const actions = useConversationActions(controller, state, contextRef ? [contextRef] : []);
     const [history, setHistory] = useState<RunSnapshot[]>([]);
     const [restoreError, setRestoreError] = useState<string | null>(null);
+    const [restoreAttempt, setRestoreAttempt] = useState(0);
     const [restoring, setRestoring] = useState(true);
     const chatScroll = useChatScroll(session.session_id, restoring);
     const lastSnapshot = useRef<RunSnapshot | null>(null);
@@ -74,7 +75,7 @@ export function DeskChat({
         return () => {
             live = false;
         };
-    }, [api, controller, session.session_id]);
+    }, [api, controller, session.session_id, restoreAttempt]);
     useEffect(() => {
         if (!run) return;
         const previous = lastSnapshot.current;
@@ -104,9 +105,12 @@ export function DeskChat({
                 {restoreError ? (
                     <Alert title="대화를 확인하세요" variant="error">
                         {restoreError}
+                        <Button type="button" onClick={() => setRestoreAttempt((attempt) => attempt + 1)}>
+                            대화 다시 불러오기
+                        </Button>
                     </Alert>
                 ) : null}
-                {!run && !restoring ? (
+                {!run && !restoring && !restoreError ? (
                     <DeskWelcome
                         name={workspace.display_name}
                         path={workspace.display_path}
@@ -136,7 +140,7 @@ export function DeskChat({
                 <form
                     className="desk-composer"
                     onSubmit={(event) => {
-                        if (!canSend || restoring || !actions.canSubmit) {
+                        if (!canSend || restoring || restoreError || !actions.canSubmit) {
                             event.preventDefault();
                             return;
                         }
@@ -192,7 +196,7 @@ export function DeskChat({
                             type="submit"
                             className="desk-send"
                             aria-label="질문 보내기"
-                            disabled={!canSend || restoring || !actions.canSubmit}
+                            disabled={!canSend || restoring || !!restoreError || !actions.canSubmit}
                             data-testid="question-submit"
                         >
                             <DeskIcon name="imgIconArrow" />

@@ -1,0 +1,249 @@
+\FloatBarrier
+\section{Proposed System: R0 인덱스의 동작 원리}
+앞 장에서 살펴본 TF-IDF 원리를 실제 로컬 코드 어시스턴스 \textbf{Local Desk}에 구현한 것이 \textbf{R0 인덱스}이다. 이 장에서는 R0가 프로젝트를 미리 정리해 두었다가, 개발자의 질문이 들어왔을 때 어떤 과정을 거쳐 정확한 코드 원문과 위치를 돌려주는지 전체 흐름을 따라가며 설명한다.
+
+\subsection{전체 동작 흐름 한눈에 보기}
+R0의 동작은 크게 \textbf{질문을 받기 전(사전 색인)}과 \textbf{질문을 받은 뒤(실시간 검색)} 두 시점으로 나뉜다(그림~\ref{fig:pipeline}).
+\begin{enumerate}
+\item \textbf{질문을 받기 전(색인 생성 및 갱신):} 프로젝트를 처음 읽거나 파일이 수정되면, R0는 소스 코드에서 함수·상수 등의 선언과 위치를 추출한다. 이어서 코드 안의 참조 관계를 따라 관련 선언들을 묶어 \textbf{검색 후보}를 만들고, 각 후보의 단어 가중치를 계산한 \textbf{후보 벡터}를 미리 저장해 둔다. 이 벡터는 코드가 바뀌지 않는 한 여러 질문에 계속 재사용된다.
+\item \textbf{질문을 받은 뒤(원문 검색 및 선별):} 사용자가 질문을 입력하면 R0는 질문도 같은 규칙의 벡터로 바꾼 뒤, 저장해 둔 후보 벡터들과 유사도를 비교해 순위를 매긴다. 마지막으로 정해진 token 예산 안에 들어갈 만큼 상위 후보의 코드 원문과 파일 위치(상대 경로·줄 번호)를 꺼내어 모델과 개발자에게 전달한다.
+\end{enumerate}
+\rfigure{fig-pipeline}{R0 인덱스의 생성 과정(질문 전)과 질문에 따른 원문 검색 과정(질문 후)}{fig:pipeline}
+
+이 장에서는 원리를 직관적으로 이해할 수 있도록 두 가지 예제를 함께 사용한다.
+\begin{itemize}
+\item \textbf{\texttt{eval\_pricing}(합성 결제 프로젝트):} \texttt{import} 문으로 파일 간 연결이 명확할 때, R0가 여러 파일에 흩어진 함수와 상수를 어떻게 하나의 후보로 묶는지 보여 준다.
+\item \textbf{Fieldnote(현장 소리 웹 도감 프로젝트):} 실제 자바스크립트·파이썬 프로젝트에서 정적 분석이 파일 간 호출을 잡지 못할 때도, 단어 기반 검색(TF-IDF)이 어떻게 정확한 함수 정의와 호출 위치를 찾아 점수를 매기는지 처음부터 끝까지 따라간다.
+\end{itemize}
+
+\subsection{1단계(질문 전): 코드 선언 추출과 후보 구성}
+질문과 비교할 대상을 파일 전체로 두면 불필요한 코드가 너무 많이 섞인다. 반대로 함수 하나만 떼어 놓으면 다른 파일에 정의된 상수나 하위 함수를 놓칠 수 있다. 따라서 R0는 먼저 코드의 의미 단위인 선언을 쪼개고, 참조 관계에 따라 필요한 선언들을 다시 묶어 검색 후보를 구성한다.
+
+\subsubsection{파일에서 심볼과 정확한 위치 추출}
+R0는 언어별 구문 분석기(parser)를 이용해 파일에서 함수, 클래스, 상수 등 지원되는 선언의 시작과 끝을 찾는다. 이렇게 추출한 선언 하나를 \textbf{심볼(symbol)}이라고 한다. Python에서는 추상 구문 트리(AST)를, C·C++·Java·JavaScript에서는 tree-sitter 구문 트리를 사용한다. 각 심볼에는 다음 정보가 함께 기록된다.
+\begin{itemize}
+\item \textbf{식별 및 원문:} 심볼 이름, 선언의 전체 원문 텍스트
+\item \textbf{정확한 위치:} 프로젝트 내 상대 경로, 1부터 세는 시작·끝 줄 번호, UTF-8 바이트 범위
+\item \textbf{무결성 검증 정보:} 해당 파일의 SHA-256 해시와 색인 버전(revision)
+\end{itemize}
+예를 들어 Fieldnote의 \texttt{app.js}에는 화면 표시, 소리 합성, 재생 상태 관리 코드가 섞여 있다. 파일 전체를 하나로 취급하면 세 기능의 단어가 뒤섞이지만, 심볼 단위로 분리하면 화면 표시 함수 \texttt{showDetails}는 \texttt{app.js} 163--173행, 음량 분류 함수 \texttt{classifyPeak}는 \texttt{archive.js} 2--8행의 독립된 심볼로 등록된다. 파일 앞부분에 새 코드가 추가되어 줄 번호가 밀리더라도, 색인 버전과 파일 해시를 대조해 잘못된 위치를 반환하지 않도록 방어한다.
+
+\subsubsection{정적 참조 추적과 미해결 참조}
+\begingroup
+\RecustomVerbatimEnvironment{verbatim}{Verbatim}{fontsize=\small,breaklines=true,breakindent=1em,breaksymbolleft={}}
+심볼을 추출한 뒤에는 코드를 실행하지 않고(정적 분석) 각 심볼이 내부에서 다른 어떤 심볼을 부르거나 참조하는지 조사한다. 대상이 하나로 확정되면 호출하는 심볼에서 호출되는 심볼로 화살표(참조 그래프의 간선)를 연결한다. 반대로 같은 이름의 선언이 여러 개이거나 실행 시점에야 대상이 정해지는 경우는 \textbf{미해결 참조}로 남긴다.
+
+이 차이가 실제 코드에서 어떻게 나타나는지 두 예제로 비교해 보자. 먼저 \textbf{파일 간 참조가 추적되는 \texttt{eval\_pricing}}에서는 “상품 21개를 주문하면 왜 결제 함수가 $-1$을 반환하는가?”라는 질문을 해결하려면 세 파일에 걸친 선언을 이어 읽어야 한다. \texttt{service.py}의 \texttt{checkout\_total}이 \texttt{rules.py}의 \texttt{line\_subtotal}을 \texttt{import}해 호출하고, \texttt{line\_subtotal}은 다시 \texttt{policy.py}의 상수 \texttt{MAX\_QUANTITY}를 \texttt{import}해 수량을 검사한다.
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\small\textcolor{sourceink}{\textbf{\texttt{service.py}}\enspace 2--7행 $\rightarrow$ \texttt{rules.py}\enspace 1--5행 $\rightarrow$ \texttt{policy.py}\enspace 7행}
+\begin{verbatim}
+# service.py: 소계가 음수면 -1 반환
+from rules import line_subtotal, member_discount, sales_tax
+def checkout_total(unit_cents, quantity, member):
+    subtotal = line_subtotal(unit_cents, quantity)
+    if subtotal < 0:
+        return -1
+
+# rules.py: 수량이 MIN_QUANTITY~MAX_QUANTITY 밖이면 -1 반환
+from policy import MEMBER_BPS, TAX_BPS, DISCOUNT_CAP_CENTS, MIN_QUANTITY, MAX_QUANTITY
+def line_subtotal(unit_cents, quantity):
+    if unit_cents < 0 or not MIN_QUANTITY <= quantity <= MAX_QUANTITY:
+        return -1
+
+# policy.py: 수량 상한 정의
+MAX_QUANTITY = 20
+\end{verbatim}
+\end{minipage}\par\smallskip
+이처럼 \texttt{import} 문으로 대상이 명확하므로, R0는 깊이 1(\texttt{line\_subtotal})과 깊이 2(\texttt{MAX\_QUANTITY})의 참조를 모두 그래프 간선으로 연결한다.
+
+반면 \textbf{전역 이름을 공유하는 Fieldnote}에서는 사정이 다르다. 녹음 기록 FN-02의 화면에 “레벨 주의 · $-6$ dBFS”가 표시되는 이유를 찾으려면, 화면을 그리는 \texttt{app.js}의 \texttt{showDetails}와 등급을 판정하는 \texttt{archive.js}의 \texttt{classifyPeak}를 모두 봐야 한다.
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\small\textcolor{sourceink}{\textbf{\texttt{app.js}}\enspace 164행, 169행}
+\begin{verbatim}
+  const hot = classifyPeak(selected.peakDb) === "hot";
+  byId("peak").textContent = (hot ? "레벨 주의" : "레벨 안정") + " · " + selected.peakDb + " dBFS";
+\end{verbatim}
+\end{minipage}\par\smallskip
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\small\textcolor{sourceink}{\textbf{\texttt{archive.js}}\enspace 2--8행}
+\begin{verbatim}
+function classifyPeak(peakDb) {
+  // At exactly -6 dBFS the peak is already hot.
+  if (peakDb >= -6) {
+    return "hot";
+  }
+  return "normal";
+}
+\end{verbatim}
+\end{minipage}\par\smallskip
+실제 브라우저에서는 두 파일이 전역 함수 이름을 공유하므로 호출이 이루어지지만, 현재 정적 분석기는 \texttt{app.js}의 호출이 \texttt{archive.js}의 정의를 가리킨다고 확정하지 못한다. 따라서 둘 사이의 간선은 생성되지 않고 미해결 참조로 남는다. 하지만 두 심볼의 원문과 이름은 이미 등록되어 있으므로, 뒤의 단어 기반 검색 단계에서 각각의 이름으로 여전히 검색할 수 있다.
+\endgroup
+
+\subsubsection{단독 후보(원자 후보)와 묶음 후보(확장 후보)의 생성}
+이제 추출한 심볼과 참조 그래프를 바탕으로 실제 검색의 단위가 될 후보를 만든다. R0는 두 종류의 후보를 함께 생성한다.
+\begin{itemize}
+\item \textbf{원자 후보(단독):} 시작 심볼 하나만 담은 원문이다. 함수 자체의 반환식이나 조건만 물었을 때 불필요한 주변 코드 없이 짧고 정확하게 답을 주기 위해 사용한다.
+\item \textbf{확장 후보(묶음):} 시작 심볼에서 정적으로 확인된 참조를 따라 너비 우선 탐색(BFS)으로 최대 3단계까지 가까운 선언들을 함께 묶은 원문이다(최대 64개 심볼, 검색 텍스트 1\,MiB 상한). 다른 선언을 추가한 경우에도 시작 심볼의 원자 후보는 별도로 유지한다.
+\end{itemize}
+
+그림~\ref{fig:cross}은 앞서 본 \texttt{eval\_pricing}에서 \texttt{checkout\_total}을 시작 심볼로 삼았을 때의 구성을 보여 준다. 원자 후보는 \texttt{checkout\_total} 하나만 담지만, 확장 후보는 참조 깊이를 따라 \texttt{line\_subtotal}과 \texttt{MAX\_QUANTITY}를 포함한 총 11개 심볼을 한 묶음으로 담는다. Fieldnote에서는 전체 3개 파일에서 심볼 30개를 추출하여 원자 후보 30개를 만들고, 그중 참조가 연결된 11개 심볼에서 확장 후보 11개를 추가로 만들어 총 $30+11=41$개의 검색 후보를 구성한다.
+\rfigure{fig-cross-file}{합성 프로젝트 \texttt{eval\_pricing}에서 수량 상한까지의 정적 참조. 확장 후보의 11개 심볼 중 위의 반환값을 설명하는 세 심볼을 표시하였다.}{fig:cross}
+\FloatBarrier
+
+\subsection{2단계(질문 후): TF-IDF 기반 검색 순위 계산}
+\label{sec:symbol-method}
+앞 단계에서 41개의 후보가 준비되었다. 이제 질문이 들어왔을 때 어떤 후보가 질문과 가장 관련이 깊은지 점수를 매길 차례이다. 여기서는 Fieldnote 프로젝트에 다음과 같은 영어 질문을 입력했을 때, \texttt{classifyPeak} 후보(\texttt{archive.js} 2--8행)가 어떤 계산을 거쳐 1위로 뽑히는지 여섯 단계로 따라가 보자.
+
+\begin{quote}\small\label{sec:fieldnote-question}
+\textbf{입력 질문:} ``According to the comment in classifyPeak in archive.js, which English label applies at exactly -6 dBFS? Answer in Korean if possible and quote the label.''\\
+\textit{(해석: \texttt{archive.js}의 \texttt{classifyPeak} 주석에 따르면 정확히 $-6$\,dBFS일 때 어떤 영문 레이블이 적용되는가? 가능하면 한국어로 답하고 그 레이블을 그대로 인용하라.)}
+\end{quote}
+
+\subsubsection{단어 추출 및 후보 내 빈도(TF) 계산}
+\textbf{왜 하는가?} 각 후보 코드 안에서 어떤 단어가 핵심적으로 반복되는지 파악하기 위해서다.\\
+\textbf{원리.} 후보의 텍스트(위치 헤더, import 문, 주석 포함 원문)에서 영문 식별자와 숫자를 뽑는다. 카멜 표기법(\texttt{classifyPeak} $\to$ \texttt{classify}, \texttt{peak})과 밑줄 표기법(\texttt{MAX\_ITEMS} $\to$ \texttt{max\_items}, \texttt{max}, \texttt{items})을 모두 소문자로 분해하되, 한 글자짜리 단어는 노이즈로 보아 제외한다. 후보 $d$에서 단어 $t$가 등장한 횟수 $c(t,d)$에 로그를 씌워, 단어가 두 번 나온다고 가중치가 무조건 두 배로 뛰지 않도록 완만하게 반영한다.
+\begin{equation}
+ \mathrm{tf}(t,d)=
+ \begin{cases}1+\ln c(t,d),&c(t,d)>0,\\0,&c(t,d)=0.\end{cases}
+ \label{eq:localtf}
+\end{equation}
+\textbf{적용.} \texttt{classifyPeak} 후보에는 주석 \texttt{At exactly -6 dBFS the peak is already hot.}이 들어 있다. 여기서 \texttt{the}는 1번 나오므로 $\mathrm{tf}=1+\ln 1=1$이다. 반면 \texttt{classify}는 위치 헤더와 함수 선언에 총 2번 등장하므로 $\mathrm{tf}=1+\ln 2\simeq1.6931$이다.
+
+\subsubsection{전체 후보 기준 희소도(IDF) 계산}
+\textbf{왜 하는가?} 한 후보에 많이 나온 단어라도 다른 모든 후보에 흔하게 들어 있다면 구별력이 떨어지므로, 드문 단어에 더 높은 점수를 주기 위해서다.\\
+\textbf{원리.} 전체 후보 수를 $N$, 단어 $t$를 한 번 이상 포함한 후보 수를 $\mathrm{df}(t)$라고 할 때 역문서 빈도(IDF)는 다음과 같다. 분자와 분모에 1을 더해, 색인에 없던 새로운 단어가 질문에 들어와도($\mathrm{df}=0$) 나눗셈 오류가 나지 않도록 설계했다.
+\begin{equation}
+ \mathrm{idf}(t)=1+\ln\frac{N+1}{\mathrm{df}(t)+1}.
+ \label{eq:tfidf}
+\end{equation}
+\textbf{적용.} Fieldnote 전체 후보는 $N=41$개(어휘 312종)이다. 특이하게도 관사 \texttt{the}는 41개 후보 중 \texttt{classifyPeak} 주석 딱 1곳에만 등장하므로($\mathrm{df}=1$), IDF가 $1+\ln(42/2)\simeq4.0445$로 매우 높다. 반면 \texttt{classify}는 3개 후보에 등장해($\mathrm{df}=3$), IDF가 $1+\ln(42/4)\simeq3.3514$이다.
+
+\subsubsection{후보 벡터 생성 (사전 저장)}
+\textbf{왜 하는가?} 후보 안에서 자주 나왔는지(TF)와 전체 중 드문 단어인지(IDF)를 하나로 합쳐, 질문이 오기 전에 후보별 특징표(벡터)를 완성해 두기 위해서다.\\
+\textbf{원리.} 두 값을 곱해 단어 가중치 $v_{d,t}$를 만들고, 이를 모든 단어 자리에 채워 후보 벡터 $v_d$를 만든다.
+\begin{equation}
+ v_{d,t}=\mathrm{tf}(t,d)\times\mathrm{idf}(t).
+ \label{eq:raw-weight}
+\end{equation}
+\textbf{적용.} \texttt{classifyPeak} 후보 벡터에서 \texttt{the}의 가중치는 $1\times4.0445=4.0445$, \texttt{classify}의 가중치는 $1.6931\times3.3514\simeq5.6744$가 된다. 이 계산은 색인을 만들 때 미리 끝내 둔다.
+
+\subsubsection{질문 벡터 생성 (실시간)}
+\textbf{왜 하는가?} 들어온 질문도 후보와 똑같은 단어 자리에 가중치를 매겨 같은 기준으로 비교할 수 있게 만들기 위해서다.\\
+\textbf{원리.} 질문 $q$에도 동일한 단어 추출 규칙을 적용해 질문 내 TF를 구하고, 색인에 미리 만들어 둔 공통 IDF를 곱해 질문 벡터 $v_q$를 만든다.\\
+\textbf{적용.} 앞선 영어 질문에서 단어를 추출하면(\texttt{-6}은 부호 제거 후 한 글자 \texttt{6}이 제외되고, \texttt{dBFS}는 \texttt{bfs}만 남음) 총 26회 등장, 22종의 단어가 추출된다. 질문에서 \texttt{the}는 2번 나와 가중치가 $(1+\ln 2)\times4.0445\simeq6.8480$이고, \texttt{classify}는 1번 나와 $1\times3.3514=3.3514$가 된다.
+
+\subsubsection{길이 정규화(L2 Normalization)}
+\label{sec:fieldnote-normalize}
+\textbf{왜 하는가?} 코드 길이가 긴 후보나 장황한 질문이 단어 수 때문에 무조건 높은 점수를 받지 않도록, 모든 벡터의 크기를 1로 맞추어 \textbf{단어 비중}만 공정하게 비교하기 위해서다.\\
+\textbf{원리.} 벡터의 모든 성분을 제곱해 더한 뒤 제곱근을 취한 값(벡터 길이 $\lVert v\rVert$)으로 각 성분을 나눈다. 후보 쪽 나눗셈은 색인 시점에 미리 해 둔다.
+\begin{equation}
+ \lVert v\rVert=\sqrt{\sum_u v_u^2},\qquad
+ \hat v_{q,t}=\frac{v_{q,t}}{\lVert v_q\rVert},\qquad
+ \hat v_{d,t}=\frac{v_{d,t}}{\lVert v_d\rVert}.
+ \label{eq:norm}
+\end{equation}
+\textbf{적용.} 질문 벡터의 길이는 21.6650, \texttt{classifyPeak} 후보 벡터의 길이는 15.8292이다. 따라서 정규화된 \texttt{the}와 \texttt{classify}의 성분은 각각 다음과 같이 바뀐다.
+\begin{center}\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+구분(\texttt{the} 기준) & TF & 공통 IDF & 곱(원래 가중치) & 벡터 길이 & 정규화된 값($\hat v$)\\
+\midrule
+\texttt{classifyPeak} 후보 & 1.0000 & 4.0445 & 4.0445 & 15.8292 & 0.25551\\
+영어 질문 전체 & 1.6931 & 4.0445 & 6.8480 & 21.6650 & 0.31608\\
+\bottomrule
+\end{tabular}
+\end{center}
+같은 방식으로 \texttt{classify}는 질문에서 $0.15469$, 후보에서 $0.35848$이 된다.
+
+\subsubsection{단어별 기여도 합산 및 최종 순위 결정}
+\textbf{왜 하는가?} 질문과 후보 양쪽에 모두 들어 있는 단어들의 비중을 곱해 더함으로써 최종 유사도 점수(코사인 유사도)를 얻기 위해서다.\\
+\textbf{원리.} 양쪽 벡터에서 같은 단어의 정규화된 값을 곱해 모두 더한다. 한쪽에만 있는 단어는 0이 곱해져 점수에 기여하지 않는다.
+\begin{equation}
+ s(q,d)=\sum_{t\in q\cap d}\hat v_{q,t}\,\hat v_{d,t}.
+ \label{eq:cos}
+\end{equation}
+\textbf{적용.} \texttt{classifyPeak} 후보와 질문이 공유하는 단어 9개의 계산 결과는 표~\ref{tab:real-vector}와 같다. 예를 들어 \texttt{the}는 $0.31608\times0.25551\simeq0.08076$을 더하고, \texttt{classify}는 $0.15469\times0.35848\simeq0.05545$를 더한다. 9개 단어의 기여도를 모두 합한 총점은 \textbf{0.34572}이다.
+
+\begin{table}[htbp]
+\centering\small
+\caption{후보 하나의 점수 계산. 질문과 \texttt{classifyPeak} 후보(\texttt{archive.js} 2--8행)에 공통으로 등장한 9개 단어의 기여도를 모두 더하면 총점 0.34572가 된다.}
+\label{tab:real-vector}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+공통 단어 & 질문 내 횟수 & 후보 내 횟수 & 질문 성분 $\hat v_q$ & 후보 성분 $\hat v_d$ & 점수 기여도\\
+\midrule
+\texttt{the}      & 2 & 1 & 0.31608 & 0.25551 & 0.08076\\
+\texttt{classify} & 1 & 2 & 0.15469 & 0.35848 & 0.05545\\
+\texttt{peak}     & 1 & 5 & 0.10029 & 0.35817 & 0.03592\\
+\texttt{archive}  & 1 & 1 & 0.16797 & 0.22990 & 0.03862\\
+\texttt{js}       & 1 & 1 & 0.04727 & 0.06470 & 0.00306\\
+\texttt{at}       & 1 & 1 & 0.16797 & 0.22990 & 0.03862\\
+\texttt{exactly}  & 1 & 1 & 0.18668 & 0.25551 & 0.04770\\
+\texttt{bfs}      & 1 & 1 & 0.15469 & 0.21172 & 0.03275\\
+\texttt{if}       & 1 & 1 & 0.09687 & 0.13258 & 0.01284\\
+\midrule
+\multicolumn{5}{r}{이 후보의 총점(반올림 전 기여도의 합)} & \textbf{0.34572}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+같은 방식으로 전체 41개 후보를 채점해 순위를 세우면 다음과 같다. 2위 후보인 \texttt{startedAt}은 질문과 \texttt{at}, \texttt{js} 두 단어만 겹쳐 0.10218점을 받았다.
+\begin{center}\small
+\begin{tabular}{@{}cllrr@{}}
+\toprule
+검색 순위 & 후보의 시작 심볼 & 원문 위치 & 일치한 단어 수 & 후보 총점\\
+\midrule
+1 & \texttt{classifyPeak} & \texttt{archive.js} 2--8행 & 9 & 0.34572\\
+2 & \texttt{startedAt} & \texttt{app.js} 17행 & 2 & 0.10218\\
+\bottomrule
+\end{tabular}
+\end{center}
+이처럼 TF-IDF 순위 계산을 통해 단어 추출 과정에서 빠졌던 숫자 \texttt{6}과 실제 비교식(\texttt{peakDb >= -6})이 담긴 1위 원문을 정확히 찾아낼 수 있다.
+
+\subsection{3단계(결과 전달): 예산 내 원문 선별과 출처 확인}
+순위가 매겨졌다고 해서 41개 후보를 전부 모델에 넘기지는 않는다. R0는 정해진 token 예산 안에서 꼭 필요한 원문만 깔끔하게 추려 전달하고, 사용자가 그 출처를 직접 열어볼 수 있게 한다.
+
+\subsubsection{자동 선별 규칙과 token 예산 적용}
+\textbf{선별 원리.} R0는 높은 점수부터 후보를 훑으며 다음 네 가지 기준을 적용한다.
+\begin{enumerate}
+\item \textbf{0점 및 중복 원문 제외:} 점수가 0이거나, 앞선 후보에 이미 포함된 원문(상대 경로, 해시, 바이트 범위 일치)과 완전히 겹치면 건너뛴다.
+\item \textbf{관련도 하한 필터링:} 모델에 근거를 자동으로 넣을 때는 1위 점수 $s_{\max}$를 기준으로 $\max(0.05,\,0.25s_{\max})$ 이상의 후보만 통과시켜, 관련 없는 꼬리 후보가 예산을 낭비하지 않게 막는다.
+\item \textbf{확장 후보 우선 및 원자 후보 보완:} 같은 시작 심볼의 원자·확장 후보가 모두 하한을 넘으면, 더 넓은 맥락을 담은 확장 후보를 먼저 검토한다. 만약 확장 후보 전체가 남은 token 예산에 안 들어가면, 단독으로도 하한을 넘긴 원자 후보로 대체한다.
+\item \textbf{예산 내 적재:} 출처 헤더(파일명·줄 번호)를 붙인 원문 길이가 남은 token 예산을 넘지 않을 때만 최종 입력에 추가한다.
+\end{enumerate}
+
+\textbf{적용.} 앞선 영어 질문에서 41개 후보 중 0점과 중복을 빼면 12개가 남는다. 1위 점수가 0.34572이므로 관련도 하한은 $\max(0.05,\,0.25\times0.34572)\simeq0.08643$이다. 이에 따라 1위 \texttt{classifyPeak}(0.34572)와 2위 \texttt{startedAt}(0.10218)만 통과하고, 3위 \texttt{main}(0.07687)부터는 걸러진다. 출처를 포함한 원문 분량은 각각 53 token과 12 token이므로, 두 후보를 합쳐도 총 \textbf{65 token}만 사용하여 모델에 전달된다.\footnote{Fieldnote 시연 자료 \path{Fieldnote/Fieldnote-Local-Desk-04-05-Guide-A4.pdf}, 5쪽의 컨텍스트 미리보기 예를 기준으로 하였다.}
+
+\subsubsection{원문 읽기와 실제 UI에서의 확인}
+검색된 후보 ID와 색인 버전을 읽기 모듈(\texttt{code\_read})에 넘기면, 시작 심볼을 먼저 담고 참조 심볼을 순서대로 채워 원문을 반환한다. 조건식이나 반환문이 중간에 잘리지 않도록 심볼 전체가 예산 안에 들어갈 때만 포함한다. 모델은 이렇게 전달받은 \texttt{archive.js} 2--8행의 \texttt{if (peakDb >= -6) return "hot";}을 읽고, 경계값 $-6$에서도 영문 레이블이 \texttt{"hot"}임을 정확히 답한다.
+
+개발자가 함수 이름을 이미 알고 있다면, Local Desk의 심볼 검색창에 \texttt{classifyPeak}만 입력해 하한 필터 없이 직접 원문을 열 수도 있다. 이때 질문 벡터에는 \texttt{classify}(0.83909)와 \texttt{peak}(0.54399)만 남아 \texttt{classifyPeak} 정의가 1위(0.49564), 이를 호출하는 \texttt{showDetails}가 2위(0.23166)로 검색된다(그림~\ref{fig:fieldnote}). 1위 후보를 선택하면 그림~\ref{fig:screen}처럼 실제 UI에 색인 버전(revision 4), 원문 분량(45 token), 그리고 해당 줄의 코드가 그대로 열린다.
+\rfigure{fig-bundle}{함수명 \texttt{classifyPeak}만 검색했을 때의 정의와 호출 위치. 점수와 줄 범위는 Fieldnote 원문으로 계산하였다.}{fig:fieldnote}
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[c]{.48\linewidth}
+\centering\includegraphics[width=.96\linewidth]{fig/fig-fieldnote-bundle-screen.pdf}
+\end{minipage}\hfill
+\begin{minipage}[c]{.48\linewidth}\small
+\textbf{화면에서 확인할 내용}\par\medskip
+\textbf{대상과 버전.} 시작 심볼은 \texttt{classifyPeak}이고, 당시 색인 버전은 revision 4이다.\par\medskip
+\textbf{읽은 분량.} 이 함수의 원문은 45 token으로 집계되었다.\par\medskip
+\textbf{판정 근거.} \texttt{archive.js} 2--8행에서 비교식과 반환값을 함께 확인할 수 있다.
+\end{minipage}
+\caption{Local Desk의 Symbol Bundle 실제 화면. Fieldnote 시연 안내서 5쪽에서 원문 패널을 발췌하였다.}\label{fig:screen}
+\end{figure}
+\FloatBarrier
+
+\subsection{적용 범위, 한계 및 계산 비용}
+R0의 설계에는 세 가지 실무적 특성과 제약이 따른다.
+\begin{itemize}
+\item \textbf{단어 추출과 언어 간극:} R0는 영문 식별자와 숫자 중심의 어휘를 추출한다. 따라서 Fieldnote에서 파일 간 정적 참조가 끊어졌더라도 함수명 \texttt{classifyPeak}가 양쪽에 있으면 검색이 성공하지만, 한글로만 “최대 음량 경계값”을 입력하면 검색 단어가 하나도 추출되지 않아 결과가 0건이 된다.
+\item \textbf{파일 수정 시 무결성 보장:} 색인 이후 파일이 수정되면 줄 번호가 어긋날 수 있다. R0는 원문 읽기 시 색인 버전과 파일의 SHA-256 해시를 대조하며, 변경이 감지되면 읽기를 중단하고 재색인을 요구한다.
+\item \textbf{빠른 실시간 검색 비용:} 색인 시점에 후보 벡터를 미리 만들어 두므로, 질문이 들어올 때마다 필요한 연산량은 후보 $N$개와 질문의 고유 단어 $k$개에 대해 $O(Nk + N\log N)$ 수준으로 가볍다. Fieldnote(41개 후보)에서는 영어 전체 질의 시 후보당 22개 단어, 함수명 질의 시 2개 단어만 조회하면 즉시 순위가 나온다.
+\end{itemize}
+
+\takeawaybox{3장 요약: R0가 질문에 답할 근거를 찾는 원리}{%
+R0는 (1) 코드를 심볼로 쪼개고 정적 참조로 묶어 \textbf{단독·확장 후보}를 미리 만들고, (2) 질문이 오면 \textbf{TF-IDF 코사인 유사도}로 순위를 매긴 뒤, (3) \textbf{관련도 하한과 token 예산}에 맞춰 핵심 원문과 출처 위치만 모델에 넘긴다. 이어지는 4장에서는 이 엔진이 실제 시스템의 다른 컴포넌트들과 어떤 메시지를 주고받으며 동작하는지 살펴보고, 5장에서 성능 평가 결과를 확인한다.}
+\FloatBarrier

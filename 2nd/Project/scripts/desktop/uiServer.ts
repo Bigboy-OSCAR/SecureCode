@@ -24,11 +24,17 @@ function proxy(req: IncomingMessage, res: ServerResponse, hostPort: number): voi
         },
         (response) => {
             res.writeHead(response.statusCode ?? 502, response.headers);
+            // A partial SSE or JSON response must close downstream so the UI can reconnect.
+            response.on("error", () => res.destroy());
             response.pipe(res);
         },
     );
     upstream.on("error", () => {
-        if (!res.headersSent) res.writeHead(502, { "content-type": "application/json" });
+        if (res.headersSent) {
+            res.destroy();
+            return;
+        }
+        res.writeHead(502, { "content-type": "application/json" });
         res.end('{"error":{"code":"SERVICE_UNAVAILABLE","message":"Local service unavailable"}}');
     });
     res.on("close", () => upstream.destroy());

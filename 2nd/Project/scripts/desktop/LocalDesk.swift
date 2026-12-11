@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private let input = Pipe()
     private var authenticating = false
     private var diagnosticURL: URL?
+    private var lastWebRecovery = Date.distantPast
 
     private func trace(_ message: String) {
         guard let url = diagnosticURL else { return }
@@ -134,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func authenticate(url: URL, code: String) {
         trace("Exchanging one-time bootstrap code")
+        authenticating = true
         status.stringValue = "로컬 연결을 인증하고 있습니다…"
         origin = url
         var request = URLRequest(url: url.appendingPathComponent("api/v1/auth/bootstrap"))
@@ -162,11 +164,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 group.notify(queue: .main) {
                     self.trace("Cookie installed; loading built UI")
                     self.authenticating = false
-                    self.status.isHidden = true
-                    self.webView.load(URLRequest(url: url))
+                    self.loadWorkspace(url)
                 }
             }
         }.resume()
+    }
+
+    private func loadWorkspace(_ url: URL) {
+        status.stringValue = "작업 화면을 불러오고 있습니다…"
+        status.isHidden = false
+        webView.load(URLRequest(url: url))
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        status.isHidden = true
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard !terminating, !authenticating, launcher?.isRunning == true, let url = origin else { return }
+        // The host keeps the run and session even if macOS reclaims the WebKit renderer.
+        if Date().timeIntervalSince(lastWebRecovery) < 30 {
+            offerWorkspaceRetry(url)
+        } else {
+            lastWebRecovery = Date()
+            loadWorkspace(url)
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        handleNavigationError(error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        handleNavigationError(error)
+    }
+
+    private func handleNavigationError(_ error: Error) {
+        let cause = error as NSError
+        if cause.domain == NSURLErrorDomain && cause.code == NSURLErrorCancelled { return }
+        if cause.domain == WKError.errorDomain && cause.code == WKError.webContentProcessTerminated.rawValue { return }
+        if !terminating, !authenticating, launcher?.isRunning == true, let url = origin {
+            offerWorkspaceRetry(url)
+        }
+    }
+
+    private func offerWorkspaceRetry(_ url: URL) {
+        status.stringValue = "작업 화면을 열 수 없습니다."
+        status.isHidden = false
+        let alert = NSAlert()
+        alert.messageText = status.stringValue
+        alert.informativeText = "화면을 다시 불러와 기존 대화에 연결할 수 있습니다."
+        alert.addButton(withTitle: "다시 불러오기")
+        alert.addButton(withTitle: "앱 종료")
+        alert.beginSheetModal(for: window) { [weak self] choice in
+            if choice == .alertFirstButtonReturn { self?.loadWorkspace(url) }
+            else { NSApplication.shared.terminate(nil) }
+        }
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {

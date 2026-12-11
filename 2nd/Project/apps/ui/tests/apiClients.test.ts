@@ -46,6 +46,19 @@ test("HTTP boundary calls browser fetch with the global receiver", async () => {
     await new ApiHttpClient("/api/v1", fetcher).bootstrap({ code: "one-time-code-1234" });
 });
 
+test("invalid run input rejects before sending and can be corrected", async () => {
+    let requests = 0;
+    const client = new ApiHttpClient("/api/v1", async () => {
+        requests += 1;
+        throw new Error("unexpected request");
+    });
+    await assert.rejects(
+        client.createRun("session", { idempotency_key: "valid-retry-key", prompt: "" }),
+        (failure: unknown) => failure instanceof ApiClientError && failure.kind === "request",
+    );
+    assert.equal(requests, 0);
+});
+
 test("HTTP boundary rejects malformed success and error payloads without exposing response text", async () => {
     const secret = "provider-secret-should-not-be-displayed";
     const malformedSuccess: typeof fetch = async () =>

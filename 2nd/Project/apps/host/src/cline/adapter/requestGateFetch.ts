@@ -6,7 +6,7 @@
  */
 import type { ModelRequestGate } from "./ports.js";
 import { recordFailure, turnStorage } from "./turnContext.js";
-import { normalizeProviderTools } from "./providerToolSchema.js";
+import { normalizeProviderRequest } from "./providerToolSchema.js";
 
 export class GateBlockedError extends Error {
     readonly code: string;
@@ -77,7 +77,7 @@ export function createGatedFetch(options: GatedFetchOptions): typeof fetch {
             recordFailure(turn, { code: "BUDGET_EXCEEDED", message: "the model request could not be inspected" });
             throw new GateBlockedError("BUDGET_EXCEEDED", "outbound request body is not inspectable");
         }
-        const body = normalizeProviderTools(originalBody, options.providerId);
+        const body = normalizeProviderRequest(originalBody, options.providerId, options.modelId);
         if (unexpectedToolName(body, options.allowedToolNames) !== null) {
             recordFailure(turn, {
                 code: "PROTECTION_UNAVAILABLE",

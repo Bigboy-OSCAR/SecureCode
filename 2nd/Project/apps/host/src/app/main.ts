@@ -88,8 +88,8 @@ async function main(): Promise<void> {
 
     host.server.listen(hostConfig.port, hostConfig.host, () => {
         if (host.models) {
-            const initial = host.models.savedSelection() ?? hostConfig.modelId;
-            if (host.models.snapshot().items.some((item) => item.model_id === initial && item.available)) {
+            const initial = host.models.startupSelection(hostConfig.modelId);
+            if (initial) {
                 void host.models
                     .select(initial)
                     .catch(() => logger.warn("local model startup failed; select a model in the UI"));

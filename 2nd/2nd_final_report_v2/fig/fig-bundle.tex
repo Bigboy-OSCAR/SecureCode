@@ -1,0 +1,37 @@
+% Dependencies: tikz, kotex. Scores are rounded to four decimal places.
+\begingroup
+\definecolor{rZeroInk}{HTML}{25384A}
+\definecolor{rZeroBlue}{HTML}{34679D}
+\definecolor{rZeroTeal}{HTML}{286D70}
+\begin{tikzpicture}[
+  x=1cm,y=1cm,font=\small,text=rZeroInk,
+  rankcard/.style={draw=rZeroBlue!68,fill=rZeroBlue!5,rounded corners=2pt,
+      text width=6.15cm,align=left,inner xsep=7pt,inner ysep=6pt},
+  notecard/.style={align=left,text width=6.15cm,inner xsep=7pt,inner ysep=2pt},
+  arrow/.style={->,>=stealth,semithick,draw=rZeroInk!77}]
+  \node[align=center,draw=rZeroInk!55,rounded corners=2pt,inner sep=4pt] (query)
+    at (6.9,3.68) {심볼 검색어\enspace\texttt{classifyPeak}};
+  \node[rankcard] (definition) at (3.3,1.92) {
+    \textbf{1위}\quad\texttt{classifyPeak}\hfill 0.4956\\[2pt]
+    \texttt{archive.js}, 2--8행\\[4pt]
+    \texttt{if (peakDb >= -6)}\\
+    \hspace*{0.8em}\texttt{return "hot";}
+  };
+  \node[rankcard] (caller) at (10.5,1.92) {
+    \textbf{2위}\quad\texttt{showDetails}\hfill 0.2317\\[2pt]
+    \texttt{app.js}, 163--173행 (원자 후보)\\[4pt]
+    \texttt{classifyPeak(selected.peakDb)}\\
+    \hspace*{0.8em}\texttt{=== "hot"}
+  };
+  \draw[arrow] (query.west) -| (definition.north);
+  \draw[arrow] (query.east) -| (caller.north);
+  \node[notecard,anchor=north] at (3.3,0.75) {
+    \textcolor{rZeroTeal}{\textbf{판정 근거}}\\[2pt]
+    $-6$을 포함하는 비교식과 그때의 반환값을 확인할 수 있다.
+  };
+  \node[notecard,anchor=north] at (10.5,0.75) {
+    \textcolor{rZeroTeal}{\textbf{호출 위치}}\\[2pt]
+    같은 시작 심볼의 확장 후보는 12개 심볼을 담는다. 이 파일 간 호출은 미해결 참조로 남는다.
+  };
+\end{tikzpicture}
+\endgroup

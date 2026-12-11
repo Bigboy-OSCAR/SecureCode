@@ -10,6 +10,7 @@ import os
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from securecode_context.common.errors import ErrorCode, ServiceError
@@ -77,6 +78,7 @@ class PdfPageCache:
         작성 날짜: 2026/11/10
         """
         self._derived = derived
+        self._publish_lock = Lock()
 
     def load(self, key: str) -> PdfManifest | None:
         """
@@ -107,12 +109,13 @@ class PdfPageCache:
         """
         (work_dir / MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
         target = self._derived.path_for(key)
-        try:
+        with self._publish_lock:
+            if target.exists():
+                if self.load(key) is not None:
+                    shutil.rmtree(work_dir, ignore_errors=True)
+                    return
+                self._derived.delete(key)
             os.replace(work_dir, target)
-        except OSError:
-            if self.load(key) is None:
-                raise
-            shutil.rmtree(work_dir, ignore_errors=True)
 
     def drop(self, key: str) -> None:
         """

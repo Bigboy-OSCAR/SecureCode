@@ -277,6 +277,7 @@ def test_changed_source_is_stale_until_refresh_and_reparse(
     작성 날짜: 2026/11/10
     """
     pointer = register(env, "korean.pdf")
+    original = (env["root"] / "korean.pdf").read_bytes()
     first = parse(env, pointer, contract_check)
     old_caches = set((env["data"] / "derived").glob("pdf-*"))
     (env["root"] / "korean.pdf").write_bytes(build_pdf([PageSpec(("바뀐 문서 CHANGED-SENTINEL",))]))
@@ -291,6 +292,39 @@ def test_changed_source_is_stale_until_refresh_and_reparse(
     assert second["state"] == "ready" and second["job_id"] != first["job_id"]
     assert "CHANGED-SENTINEL" in read(env, new_pointer, 1)["content"]
     assert not old_caches & set((env["data"] / "derived").glob("pdf-*"))
+    (env["root"] / "korean.pdf").write_bytes(original)
+    restored = post(
+        env,
+        "source/refresh",
+        idempotency_key="refresh-002",
+        operation="refresh",
+        pointer=new_pointer,
+    )["items"][0]["pointer"]
+    third = parse(env, restored, contract_check, key="parse-restored")
+    assert third["state"] == "ready" and third["pointer"] == restored
+    assert post(env, "pdf/status", job_id=first["job_id"])["state"] == "stale"
+    assert "PAGE-TWO-SENTINEL" in read(env, restored, 2)["content"]
+
+
+@pytest.mark.parametrize("damaged_file", ["pages/0002.txt", "manifest.json"])
+def test_reparse_repairs_damaged_cache(
+    env: dict[str, Any], contract_check: ContractCheck, damaged_file: str
+) -> None:
+    """
+    함수 이름: test_reparse_repairs_damaged_cache()
+    기능: 페이지나 캐시 목록이 손상돼도 다시 파싱하면 같은 원본에서 페이지를 복원한다.
+    인자: env -> 환경, contract_check -> 계약 검사기, damaged_file -> 손상시킬 캐시 파일
+    반환값: 없음
+    작성 날짜: 2026/11/15
+    """
+    pointer = register(env, "korean.pdf")
+    first = parse(env, pointer, contract_check)
+    cache = next((env["data"] / "derived").glob("pdf-*"))
+    (cache / damaged_file).write_bytes(b"damaged")
+    assert read(env, pointer, 2)["error"]["code"] == "INDEX_NOT_READY"
+    again = parse(env, pointer, contract_check, key="parse-repair")
+    assert again["job_id"] == first["job_id"] and again["state"] == "ready"
+    assert "PAGE-TWO-SENTINEL" in read(env, pointer, 2)["content"]
 
 
 def test_unregister_removes_the_page_cache(

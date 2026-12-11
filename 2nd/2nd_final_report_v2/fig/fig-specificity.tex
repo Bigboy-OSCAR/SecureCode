@@ -1,0 +1,24 @@
+% Scores and document frequencies are the Cranfield example in the 1972 paper.
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
+  heading/.style={font=\small\bfseries,text=sourceink,align=center},
+  sample/.style={anchor=east,font=\small\bfseries},
+  value/.style={align=center,text width=2.35cm,minimum height=.8cm,
+    fill=sourcebg,draw=sourceline,inner sep=3pt,rounded corners=1.5pt},
+  outcome/.style={value,text width=1.35cm,draw=sourceink!65,fill=sourceink!9}]
+  \node[heading] at (2.1,2.32) {일치 용어 수};
+  \node[heading] at (5.2,2.32) {첫째 용어};
+  \node[heading] at (8.3,2.32) {둘째 용어};
+  \node[heading] at (11.4,2.32) {일치값 합계};
+  \node[sample] at (.65,1.46) {문서 A};
+  \node[sample] at (.65,.38) {문서 B};
+  \node at (2.1,1.46) {2개};
+  \node at (2.1,.38) {2개};
+  \node[value] at (5.2,1.46) {15편에 등장\\가중치 5};
+  \node[value] at (8.3,1.46) {43편에 등장\\가중치 3};
+  \node[value] at (5.2,.38) {3편에 등장\\가중치 7};
+  \node[value] at (8.3,.38) {7편에 등장\\가중치 6};
+  \node at (6.75,1.46) {$+$}; \node at (6.75,.38) {$+$};
+  \node at (9.92,1.46) {$=$}; \node at (9.92,.38) {$=$};
+  \node[outcome] at (11.4,1.46) {\textbf{8점}};
+  \node[outcome] at (11.4,.38) {\textbf{13점}};
+\end{tikzpicture}

@@ -12,12 +12,15 @@ export interface ProjectTool {
     refuse(input: unknown): string | null;
 }
 
+/** Safe to show in the timeline: includes only the schema's field name, never the submitted value. */
+export class ToolInputFieldError extends Error {}
+
 export function field(input: unknown, name: string, required: true): string;
 export function field(input: unknown, name: string, required: false): string | undefined;
 export function field(input: unknown, name: string, required: boolean): string | undefined {
     const value = typeof input === "object" && input !== null ? (input as Record<string, unknown>)[name] : undefined;
     if (value === undefined && !required) return undefined;
-    if (typeof value !== "string") throw new Error(`tool input field "${name}" must be a string`);
+    if (typeof value !== "string") throw new ToolInputFieldError(`tool input field "${name}" must be a string`);
     return value;
 }
 

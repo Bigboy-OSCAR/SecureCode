@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aurora — 화려한 데모 페이지</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+    color: #fff;
+    overflow-x: hidden;
+    background: #05010f;
+  }
+
+  /* ====== 애니메이션 그라디언트 배경 ====== */
+  .bg-gradient {
+    position: fixed; inset: 0; z-index: -3;
+    background: linear-gradient(-45deg, #0f0c29, #302b63, #24243e, #1a0533, #0f2027);
+    background-size: 400% 400%;
+    animation: gradientShift 18s ease infinite;
+  }
+  @keyframes gradientShift {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  /* ====== 떠다니는 오로라 오브들 ====== */
+  .orb {
+    position: fixed; border-radius: 50%; z-index: -2;
+    filter: blur(90px); opacity: .55; pointer-events: none;
+    animation: float 14s ease-in-out infinite alternate;
+  }
+  .orb-1 { width: 480px; height: 480px; background: #7b2ff7; top: -120px; left: -120px; }
+  .orb-2 { width: 420px; height: 420px; background: #f107a3; bottom: -100px; right: -80px; animation-delay: -4s; }
+  .orb-3 { width: 360px; height: 360px; background: #00d4ff; top: 45%; left: 60%; animation-delay: -8s; }
+  @keyframes float {
+    from { transform: translate(0, 0) scale(1); }
+    to   { transform: translate(60px, -50px) scale(1.15); }
+  }
+
+  /* ====== 파티클 캔버스 ====== */
+  #particles { position: fixed; inset: 0; z-index: -1; }
+
+  /* ====== 레이아웃 공통 ====== */
+  section { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 90px 6vw; position: relative; }
+  .container { width: 100%; max-width: 1100px; }
+
+  /* ====== 히어로 ====== */
+  .hero { flex-direction: column; text-align: center; }
+  .badge {
+    display: inline-block; padding: 8px 22px; border-radius: 999px;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2);
+    backdrop-filter: blur(10px); font-size: .85rem; letter-spacing: 3px;
+    text-transform: uppercase; margin-bottom: 28px;
+    animation: fadeDown 1s ease both;
+  }
+  .hero h1 {
+    font-size: clamp(3rem, 9vw, 6.5rem); line-height: 1.08; font-weight: 900;
+    background: linear-gradient(90deg, #00d4ff, #7b2ff7, #f107a3, #ffd800, #00d4ff);
+    background-size: 300% auto;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: shine 6s linear infinite, fadeUp 1.2s ease both;
+    text-shadow: 0 0 60px rgba(123,47,247,.35);
+  }
+  @keyframes shine { to { background-position: 300% center; } }
+  .hero p {
+    margin-top: 26px; font-size: clamp(1rem, 2.4vw, 1.35rem);
+    color: rgba(255,255,255,.75); max-width: 640px;
+    animation: fadeUp 1.2s .3s ease both;
+  }
+  .hero-cta { margin-top: 46px; display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; animation: fadeUp 1.2s .5s ease both; }
+  @keyframes fadeUp   { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-30px); } to { opacity: 1; transform: none; } }
+
+  /* ====== 버튼 ====== */
+  .btn {
+    position: relative; padding: 16px 42px; border-radius: 999px;
+    font-size: 1rem; font-weight: 700; letter-spacing: 1px;
+    text-decoration: none; color: #fff; overflow: hidden; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.3);
+    transition: transform .3s ease, box-shadow .3s ease;
+  }
+  .btn-primary { background: linear-gradient(90deg, #7b2ff7, #f107a3); box-shadow: 0 8px 32px rgba(241,7,163,.45); }
+  .btn-ghost   { background: rgba(255,255,255,.06); backdrop-filter: blur(10px); }
+  .btn:hover { transform: translateY(-4px) scale(1.03); box-shadow: 0 16px 48px rgba(123,47,247,.55); }
+  .btn::after {
+    content: ''; position: absolute; top: 0; left: -80%; width: 50%; height: 100%;
+    background: linear-gradient(120deg, transparent, rgba(255,255,255,.45), transparent);
+    transform: skewX(-20deg); transition: left .6s ease;
+  }
+  .btn:hover::after { left: 130%; }
+
+  /* ====== 섹션 제목 ====== */
+  .section-title { text-align: center; margin-bottom: 64px; }
+  .section-title h2 { font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 800; }
+  .section-title h2 span {
+    background: linear-gradient(90deg, #00d4ff, #f107a3);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .section-title p { margin-top: 14px; color: rgba(255,255,255,.6); font-size: 1.05rem; }
+
+  /* ====== 글래스 카드 그리드 ====== */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 30px; }
+  .card {
+    position: relative; padding: 42px 32px; border-radius: 24px;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    transition: transform .4s cubic-bezier(.2,.9,.3,1.4), box-shadow .4s ease, border-color .4s;
+    overflow: hidden;
+  }
+  .card::before {
+    content: ''; position: absolute; inset: 0; border-radius: 24px; padding: 1.5px;
+    background: linear-gradient(135deg, rgba(0,212,255,.6), transparent 40%, transparent 60%, rgba(241,7,163,.6));
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+    opacity: 0; transition: opacity .4s;
+  }
+  .card:hover { transform: translateY(-12px) rotateX(4deg); box-shadow: 0 30px 60px rgba(0,0,0,.5), 0 0 40px rgba(123,47,247,.25); }
+  .card:hover::before { opacity: 1; }
+  .card .icon {
+    width: 64px; height: 64px; border-radius: 18px; display: flex; align-items: center; justify-content: center;
+    font-size: 1.8rem; margin-bottom: 24px;
+    background: linear-gradient(135deg, rgba(0,212,255,.25), rgba(241,7,163,.25));
+    border: 1px solid rgba(255,255,255,.2);
+    animation: pulse 3s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(0,212,255,.35); } 50% { box-shadow: 0 0 24px 6px rgba(123,47,247,.35); } }
+  .card h3 { font-size: 1.3rem; margin-bottom: 12px; }
+  .card p { color: rgba(255,255,255,.65); line-height: 1.7; font-size: .95rem; }
+
+  /* ====== 통계 카운터 ====== */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 30px; text-align: center; }
+  .stat { padding: 40px 20px; border-radius: 24px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(14px); }
+  .stat .num {
+    font-size: clamp(2.6rem, 6vw, 4rem); font-weight: 900;
+    background: linear-gradient(180deg, #fff, #7b9cff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .stat .label { margin-top: 10px; color: rgba(255,255,255,.6); letter-spacing: 2px; text-transform: uppercase; font-size: .8rem; }
+
+  /* ====== 스크롤 등장 애니메이션 ====== */
+  .reveal { opacity: 0; transform: translateY(60px); transition: opacity .9s ease, transform .9s cubic-bezier(.2,.8,.3,1); }
+  .reveal.visible { opacity: 1; transform: none; }
+
+  /* ====== 푸터 ====== */
+  footer { text-align: center; padding: 60px 20px; color: rgba(255,255,255,.4); font-size: .9rem; border-top: 1px solid rgba(255,255,255,.08); }
+  footer .heart { color: #f107a3; display: inline-block; animation: beat 1.2s ease infinite; }
+  @keyframes beat { 0%,100% { transform: scale(1); } 30% { transform: scale(1.35); } }
+</style>
+</head>
+<body>
+
+<div class="bg-gradient"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+<canvas id="particles"></canvas>
+
+<!-- 히어로 -->
+<section class="hero">
+  <span class="badge">✦ Aurora Experience ✦</span>
+  <h1 id="typewriter"></h1>
+  <p>그라디언트, 파티클, 글래스모피즘이 어우러진 인터랙티브 데모 페이지입니다. 마우스를 움직여 파티클과 상호작용해 보세요.</p>
+  <div class="hero-cta">
+    <a href="#features" class="btn btn-primary">기능 살펴보기</a>
+    <a href="#stats" class="btn btn-ghost">통계 보기</a>
+  </div>
+</section>
+
+<!-- 기능 카드 -->
+<section id="features">
+  <div class="container">
+    <div class="section-title reveal">
+      <h2>화려함의 <span>세 가지 축</span></h2>
+      <p>단일 HTML 파일 안에 담긴 시각 효과들입니다.</p>
+    </div>
+    <div class="grid">
+      <div class="card reveal">
+        <div class="icon">🌌</div>
+        <h3>파티클 네트워크</h3>
+        <p>캔버스 위에 떠다니는 입자들이 서로 연결되고, 마우스에 반응하며 빛나는 네트워크를 형성합니다.</p>
+      </div>
+      <div class="card reveal">
+        <div class="icon">🔮</div>
+        <h3>글래스모피즘</h3>
+        <p>블러와 반투명 레이어로 만든 유리 같은 카드가 배경의 오로라를 은은하게 통과시킵니다.</p>
+      </div>
+      <div class="card reveal">
+        <div class="icon">🎨</div>
+        <h3>살아있는 그라디언트</h3>
+        <p>제목의 네온 텍스트와 배경이 끊임없이 색을 바꾸며, 호버 시 카드 가장자리에 빛이 흐릅니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 통계 -->
+<section id="stats">
+  <div class="container">
+    <div class="section-title reveal">
+      <h2>숫자로 보는 <span>Aurora</span></h2>
+      <p>스크롤하면 카운트가 올라갑니다.</p>
+    </div>
+    <div class="stats">
+      <div class="stat reveal"><div class="num" data-target="120">0</div><div class="label">FPS Target</div></div>
+      <div class="stat reveal"><div class="num" data-target="80">0</div><div class="label">Particles</div></div>
+      <div class="stat reveal"><div class="num" data-target="100">0</div><div class="label">% Pure HTML/CSS/JS</div></div>
+      <div class="stat reveal"><div class="num" data-target="1">0</div><div class="label">Single File</div></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Made with <span class="heart">♥</span> — Aurora Demo · test.html
+</footer>
+
+<script>
+/* ====== 타이프라이터 ====== */
+(function () {
+  const words = ['Aurora', '화려함의 정점', 'Neon Dreams', '빛나는 웹'];
+  const el = document.getElementById('typewriter');
+  let wi = 0, ci = 0, deleting = false;
+  function tick() {
+    const word = words[wi];
+    ci += deleting ? -1 : 1;
+    el.textContent = word.slice(0, ci);
+    let delay = deleting ? 60 : 140;
+    if (!deleting && ci === word.length) { delay = 1600; deleting = true; }
+    else if (deleting && ci === 0) { deleting = false; wi = (wi + 1) % words.length; delay = 400; }
+    setTimeout(tick, delay);
+  }
+  tick();
+})();
+
+/* ====== 파티클 네트워크 ====== */
+(function () {
+  const canvas = document.getElementById('particles');
+  const ctx = canvas.getContext('2d');
+  let W, H, particles = [];
+  const mouse = { x: null, y: null };
+
+  function resize() {
+    W = canvas.width = innerWidth;
+    H = canvas.height = innerHeight;
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  const COLORS = ['0,212,255', '123,47,247', '241,7,163', '255,216,0'];
+  function make() {
+    return {
+      x: Math.random() * W, y: Math.random() * H,
+      vx: (Math.random() - .5) * .6, vy: (Math.random() - .5) * .6,
+      r: Math.random() * 2.2 + 1,
+      c: COLORS[Math.floor(Math.random() * COLORS.length)]
+    };
+  }
+  const COUNT = Math.min(80, Math.floor(W * H / 16000));
+  for (let i = 0; i < COUNT; i++) particles.push(make());
+
+  addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+  addEventListener('mouseleave', () => { mouse.x = null; mouse.y = null; });
+
+  function step() {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of particles) {
+      // 마우스 반발력
+      if (mouse.x !== null) {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 14000) { const f = 90 / d2; p.vx += dx * f * .05; p.vy += dy * f * .05; }
+      }
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx *= -1;
+      if (p.y < 0 || p.y > H) p.vy *= -1;
+      p.x = Math.max(0, Math.min(W, p.x));
+      p.y = Math.max(0, Math.min(H, p.y));
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(' + p.c + ',.9)';
+      ctx.shadowColor = 'rgba(' + p.c + ',1)';
+      ctx.shadowBlur = 8;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    // 연결선
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const a = particles[i], b = particles[j];
+        const dx = a.x - b.x, dy = a.y - b.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 130) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = 'rgba(140,120,255,' + (1 - d / 130) * .35 + ')';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(step);
+  }
+  step();
+})();
+
+/* ====== 스크롤 등장 + 카운터 ====== */
+(function () {
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(en => { if (en.isIntersecting) en.target.classList.add('visible'); });
+  }, { threshold: .15 });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+  const cio = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      const el = en.target, target = +el.dataset.target;
+      let cur = 0; const stepN = Math.max(1, Math.ceil(target / 60));
+      (function count() {
+        cur = Math.min(target, cur + stepN);
+        el.textContent = cur;
+        if (cur < target) requestAnimationFrame(count);
+      })();
+      cio.unobserve(el);
+    });
+  }, { threshold: .5 });
+  document.querySelectorAll('.num').forEach(el => cio.observe(el));
+})();
+</script>
+</body>
+</html>

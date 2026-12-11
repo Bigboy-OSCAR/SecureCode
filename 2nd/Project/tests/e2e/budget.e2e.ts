@@ -34,5 +34,7 @@ it("refuses the preview and the run with BUDGET_EXCEEDED and never calls the mod
         .first()
         .waitFor();
     assert.equal(await page.getByTestId("answer").count(), 0, "no run was created");
+    await page.getByTestId("question-input").fill("짧게 설명해 주세요");
+    assert.ok(await page.getByTestId("question-submit").isEnabled(), "the rejected question can be corrected");
     assert.equal(fake.requests.length, 0, "no request reached the model");
 });

@@ -43,3 +43,38 @@ it("serves built files, confines paths and streams API cookies without rewriting
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+it("ends an interrupted response so the desktop can reconnect to the same host", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "localdesk-stream-"));
+    writeFileSync(join(directory, "index.html"), "LocalDesk");
+    const ports = await findFreePorts();
+    let interrupt: (() => void) | undefined;
+    const host = createServer((req, res) => {
+        if (req.url === "/api/events") {
+            res.writeHead(200, { "content-type": "text/event-stream" });
+            res.write("data: first\n\n");
+            interrupt = () => res.destroy();
+        } else res.end("ready");
+    });
+    await new Promise<void>((done) => host.listen(ports.hostPort, "127.0.0.1", done));
+    const ui = await startDesktopUi({ ...ports, directory });
+    try {
+        const signal = AbortSignal.timeout(3000);
+        const stream = await fetch(ui.url + "/api/events", { signal });
+        assert.ok(stream.body);
+        const reader = stream.body.getReader();
+        const first = await reader.read();
+        assert.ok(!first.done);
+        assert.ok(first.value instanceof Uint8Array);
+        assert.match(new TextDecoder().decode(first.value), /data: first/);
+        assert.ok(interrupt);
+        interrupt();
+        await assert.rejects(reader.read());
+        assert.equal(signal.aborted, false, "the proxy must end the broken stream before the client times out");
+        assert.equal(await (await fetch(ui.url + "/api/health")).text(), "ready");
+    } finally {
+        await ui.stop();
+        await new Promise<void>((done) => host.close(() => done()));
+        rmSync(directory, { recursive: true, force: true });
+    }
+});

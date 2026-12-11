@@ -198,13 +198,21 @@ export class ApiHttpClient {
         return this.request("GET", path, undefined, responseSchema);
     }
 
-    private post<T>(
+    private async post<T>(
         path: string,
         responseSchema: Parameters<typeof parseApiPayload<T>>[0],
         body: unknown,
         requestSchema?: Parameters<typeof parseApiPayload<T>>[0],
     ): Promise<T> {
-        const wireBody = requestSchema ? serializeApiRequest(requestSchema, body) : body;
+        let wireBody: unknown = body;
+        try {
+            if (requestSchema) wireBody = serializeApiRequest(requestSchema, body);
+        } catch (failure) {
+            if (failure instanceof InvalidApiPayloadError) {
+                throw new ApiClientError("request", "요청 내용을 확인하고 다시 시도하세요.");
+            }
+            throw failure;
+        }
         return this.request("POST", path, wireBody, responseSchema);
     }
 

@@ -1,0 +1,49 @@
+\contentsline {section}{\numberline {1}Introduction}{2}{section.1}%
+\contentsline {subsection}{\numberline {1.1}연구 배경: 왜 전체 코드를 다 읽힐 수 없는가?}{2}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}해결 전략: R0 인덱스의 핵심 아이디어}{3}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}오류 원인 분리: 검색의 문제인가, 모델의 문제인가?}{3}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}보고서의 구성}{4}{subsection.1.4}%
+\contentsline {section}{\numberline {2}Background and Related Work}{4}{section.2}%
+\contentsline {subsection}{\numberline {2.1}단어의 구별력: 흔한 단어보다 드문 단어가 중요하다}{4}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}용어 빈도(TF)와 역문서 빈도(IDF)의 결합}{5}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}문서 검색에서 코드 원문 검색으로의 확장}{5}{subsection.2.3}%
+\contentsline {section}{\numberline {3}Proposed System: R0 인덱스의 동작 원리}{5}{section.3}%
+\contentsline {subsection}{\numberline {3.1}전체 동작 흐름 한눈에 보기}{6}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}1단계(질문 전): 코드 선언 추출과 후보 구성}{6}{subsection.3.2}%
+\contentsline {subsubsection}{\numberline {3.2.1}파일에서 심볼과 정확한 위치 추출}{6}{subsubsection.3.2.1}%
+\contentsline {subsubsection}{\numberline {3.2.2}정적 참조 추적과 미해결 참조}{7}{subsubsection.3.2.2}%
+\contentsline {subsubsection}{\numberline {3.2.3}단독 후보(원자 후보)와 묶음 후보(확장 후보)의 생성}{8}{subsubsection.3.2.3}%
+\contentsline {subsection}{\numberline {3.3}2단계(질문 후): TF-IDF 기반 검색 순위 계산}{8}{subsection.3.3}%
+\contentsline {subsubsection}{\numberline {3.3.1}단어 추출 및 후보 내 빈도(TF) 계산}{8}{subsubsection.3.3.1}%
+\contentsline {subsubsection}{\numberline {3.3.2}전체 후보 기준 희소도(IDF) 계산}{9}{subsubsection.3.3.2}%
+\contentsline {subsubsection}{\numberline {3.3.3}후보 벡터 생성 (사전 저장)}{9}{subsubsection.3.3.3}%
+\contentsline {subsubsection}{\numberline {3.3.4}질문 벡터 생성 (실시간)}{9}{subsubsection.3.3.4}%
+\contentsline {subsubsection}{\numberline {3.3.5}길이 정규화(L2 Normalization)}{9}{subsubsection.3.3.5}%
+\contentsline {subsubsection}{\numberline {3.3.6}단어별 기여도 합산 및 최종 순위 결정}{10}{subsubsection.3.3.6}%
+\contentsline {subsection}{\numberline {3.4}3단계(결과 전달): 예산 내 원문 선별과 출처 확인}{10}{subsection.3.4}%
+\contentsline {subsubsection}{\numberline {3.4.1}자동 선별 규칙과 token 예산 적용}{10}{subsubsection.3.4.1}%
+\contentsline {subsubsection}{\numberline {3.4.2}원문 읽기와 실제 UI에서의 확인}{11}{subsubsection.3.4.2}%
+\contentsline {subsection}{\numberline {3.5}적용 범위, 한계 및 계산 비용}{12}{subsection.3.5}%
+\contentsline {section}{\numberline {4}System Architecture: 컴포넌트 간 메시지와 실행 흐름}{12}{section.4}%
+\contentsline {subsection}{\numberline {4.1}핵심 컴포넌트와 역할 분리}{12}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}질문 하나가 시스템을 도는 6단계 메시지 흐름}{13}{subsection.4.2}%
+\contentsline {subsubsection}{\numberline {4.2.1}1단계: 실행 요청 및 이벤트 스트림 구독 (UI $\to $ Host)}{13}{subsubsection.4.2.1}%
+\contentsline {subsubsection}{\numberline {4.2.2}2단계: R0 검색 및 컨텍스트 예산 계획 (Host $\leftrightarrow $ Context Service)}{13}{subsubsection.4.2.2}%
+\contentsline {subsubsection}{\numberline {4.2.3}3단계: 최종 프롬프트 검증 및 모델 호출 (Host $\to $ Context Service $\to $ 로컬 LLM)}{14}{subsubsection.4.2.3}%
+\contentsline {subsubsection}{\numberline {4.2.4}4단계: 도구 호출과 포인터 치환 (로컬 LLM $\leftrightarrow $ Host $\leftrightarrow $ Context Service)}{14}{subsubsection.4.2.4}%
+\contentsline {subsubsection}{\numberline {4.2.5}5단계: 응답 스트리밍 및 이벤트 변환 (로컬 LLM $\to $ Host $\to $ UI)}{14}{subsubsection.4.2.5}%
+\contentsline {subsubsection}{\numberline {4.2.6}6단계: 종료, 출처 기록 및 재연결 복구 (Host $\to $ UI)}{14}{subsubsection.4.2.6}%
+\contentsline {subsection}{\numberline {4.3}이 메시지 구조가 가지는 설계상 이점}{14}{subsection.4.3}%
+\contentsline {section}{\numberline {5}Evaluation: 얼마나 좋아졌는가}{15}{section.5}%
+\contentsline {subsection}{\numberline {5.1}전체 성능 개선 요약}{15}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}평가 질문 및 실험 환경}{15}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}코드 과제에서의 R0 세부 평가}{16}{subsection.5.3}%
+\contentsline {subsubsection}{\numberline {5.3.1}Fieldnote: 검색 단계 검증과 언어 간극 확인}{16}{subsubsection.5.3.1}%
+\contentsline {subsubsection}{\numberline {5.3.2}합성 Python: 파일이 커질수록 돋보이는 입력 절감과 정확도 향상}{16}{subsubsection.5.3.2}%
+\contentsline {subsubsection}{\numberline {5.3.3}오답 원인 진단: 근거는 99.0\% 찾았지만 모델 추론이 틀린 경우}{17}{subsubsection.5.3.3}%
+\contentsline {subsubsection}{\numberline {5.3.4}HumanEval+: 대규모 명세 공간에서의 코드 생성}{17}{subsubsection.5.3.4}%
+\contentsline {subsubsection}{\numberline {5.3.5}원인 분석: R0가 HumanEval+에서 좋은 결과를 낸 이유}{18}{subsubsection.5.3.5}%
+\contentsline {subsection}{\numberline {5.4}비정형 긴 문서 QA로의 확장: QASPER 실험}{18}{subsection.5.4}%
+\contentsline {subsection}{\numberline {5.5}종합 평가: 언제 R0가 유리하고, 무엇이 한계인가?}{19}{subsection.5.5}%
+\contentsline {section}{\numberline {6}Conclusion}{20}{section.6}%
+\contentsline {section}{\numberline {7}References}{21}{section.7}%

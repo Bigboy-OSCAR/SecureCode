@@ -1,0 +1,32 @@
+% Product SourceGraph over evidence/r0_20261024/projects/eval_pricing.
+% Only the quantity upper-bound path is displayed, out of 11 bundle members.
+\begingroup
+\definecolor{rZeroInk}{HTML}{25384A}
+\definecolor{rZeroBlue}{HTML}{34679D}
+\definecolor{rZeroTeal}{HTML}{286D70}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,text=rZeroInk,
+  member/.style={draw=rZeroTeal!70,fill=rZeroTeal!5,rounded corners=2pt,
+    minimum height=1.4cm,text width=3.65cm,align=center,inner sep=4pt},
+  edge/.style={->,>=stealth,semithick,draw=rZeroInk!80},
+  tier/.style={anchor=west,font=\small\bfseries,inner sep=0pt}]
+  \node[tier,text=rZeroBlue] at (0,3.03) {원자 후보};
+  \node[anchor=west,inner sep=0pt] at (1.73,3.03)
+    {\texttt{checkout\_total} 한 개의 원문};
+  \node[tier,text=rZeroTeal] at (0,2.46) {확장 후보};
+  \node[anchor=west,inner sep=0pt] at (1.73,2.46)
+    {같은 시작 심볼에서 연결한 11개 원문 중 수량 상한을 판단하는 경로};
+  \node[member,draw=rZeroBlue!70,fill=rZeroBlue!5] (checkout) at (1.99,1.21) {
+    \texttt{service.py}\enspace 4--10행\\[2pt]
+    \textbf{\texttt{checkout\_total}}\\시작 심볼};
+  \node[member] (sub) at (6.92,1.21) {
+    \texttt{rules.py}\enspace 3--6행\\[2pt]
+    \textbf{\texttt{line\_subtotal}}\\참조 깊이 1};
+  \node[member] (max) at (11.85,1.21) {
+    \texttt{policy.py}\enspace 7행\\[2pt]
+    \textbf{\texttt{MAX\_QUANTITY}}\\참조 깊이 2};
+  \draw[edge] (checkout) -- node[above,font=\footnotesize]{호출} (sub);
+  \draw[edge] (sub) -- node[above,font=\footnotesize]{참조} (max);
+  \node[anchor=west,inner sep=0pt] at (0,0.06)
+    {수량 $21$은 상한 $20$을 넘는다. 두 함수는 차례로 $-1$을 반환한다.};
+\end{tikzpicture}
+\endgroup

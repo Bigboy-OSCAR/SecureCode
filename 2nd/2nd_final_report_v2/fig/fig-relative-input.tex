@@ -1,0 +1,15 @@
+% The length of each bar is R0 mean prompt tokens / FULL mean prompt tokens * 100.
+\begin{tikzpicture}[x=.024cm,y=.80cm,font=\small]
+  \foreach \y/\lab/\val/\shown in {
+    3/{작은 파일 하나}/367.8/{367.8},
+    2/{확장 파일 하나}/27.3/{27.3},
+    1/{함수 명세 164개}/4.49/{4.5},
+    0/{논문 한 편}/22.8/{22.8}}{
+     \node[anchor=east] at (-6,\y) {\lab};
+     \fill[sourceink!78] (0,\y-.19) rectangle (\val,\y+.19);
+     \node[anchor=west,font=\small] at (\val+2,\y) {\shown\%};
+  }
+  \draw[sourceline] (0,-.35) -- (0,3.34);
+  \draw[sourceink,densely dashed] (100,-.35) -- (100,3.43);
+  \node[anchor=south,font=\footnotesize] at (100,3.45) {전체 원문 입력 100\%};
+\end{tikzpicture}

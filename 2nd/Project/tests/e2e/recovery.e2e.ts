@@ -171,3 +171,97 @@ it("a delayed index response from the previous project cannot overwrite the sele
     assert.ok(await page.getByLabel("심볼·파일 검색어").isDisabled());
     await page.unroute(pattern);
 });
+
+it("index progress catches up after the status endpoint briefly stops responding", async () => {
+    const { page } = e2e;
+    const pattern = "**/api/v1/workspaces/*/index";
+    await page.route(pattern, async (route) => {
+        if (route.request().method() === "GET") await route.abort("connectionreset");
+        else await route.continue();
+    });
+    await page.getByRole("button", { name: "인덱스 생성·갱신", exact: true }).click();
+    await page.getByTestId("index-start").click();
+    await page.getByText(/진행 상태를 다시 확인하는 중입니다/).waitFor();
+    await page.unroute(pattern);
+    await page
+        .locator("dialog .desk-job")
+        .getByText(/^(완료|부분 완료)$/)
+        .first()
+        .waitFor();
+    assert.ok(await page.getByTestId("index-start").isEnabled());
+    await page.getByRole("button", { name: "대화상자 닫기", exact: true }).click();
+});
+
+it("failed conversation restore retries in place while preserving the draft", async () => {
+    const { page, fake } = e2e;
+    fake.script([{ text: "대화 복구 확인 완료" }]);
+    await ask(page, "대화 복구 확인");
+    await waitRunStatus(page, "완료");
+    const pattern = "**/api/v1/runs/*";
+    await page.route(pattern, (route) => route.abort("connectionreset"));
+    await page.reload();
+    const retry = page.getByRole("button", { name: "대화 다시 불러오기" });
+    await retry.waitFor();
+    const draft = "복구하고 보낼 질문";
+    await page.getByTestId("question-input").fill(draft);
+    assert.ok(await page.getByTestId("question-submit").isDisabled());
+    await page.unroute(pattern);
+    await retry.click();
+    await waitRunStatus(page, "완료");
+    assert.equal(await page.getByTestId("question-input").inputValue(), draft);
+    assert.ok(await page.getByTestId("question-submit").isEnabled());
+});
+
+it("switching models names the requested model and pauses token-dependent actions", async () => {
+    const { page } = e2e;
+    const catalog = {
+        schema_version: "1",
+        active_model_id: "7b",
+        status: "ready",
+        error: null,
+        items: ["7b", "27b"].map((id) => ({
+            model_id: id,
+            display_name: `Qwen ${id.toUpperCase()}`,
+            runtime: "llama-cpp",
+            context_limit_tokens: 32768,
+            available: true,
+        })),
+    };
+    let finish!: () => void;
+    const switching = new Promise<void>((resolve) => {
+        finish = resolve;
+    });
+    const list = "**/api/v1/models";
+    const select = "**/api/v1/models/select";
+    await page.route(list, (route) => route.fulfill({ json: catalog }));
+    await page.route(select, async (route) => {
+        await switching;
+        catalog.active_model_id = "27b";
+        await route.fulfill({ json: catalog });
+    });
+    try {
+        await openContext(page);
+        const search = page.getByRole("button", { name: "원문 심볼 검색", exact: true });
+        const preview = page.getByRole("button", { name: "컨텍스트 미리보기", exact: true });
+        assert.ok(await search.isEnabled());
+        await page.locator(".desk-model-picker").click();
+        await page.getByRole("button", { name: /Qwen 27B/ }).click();
+        await page.getByRole("button", { name: "대화상자 닫기", exact: true }).click();
+        const header = page.locator(".desk-model-picker");
+        assert.match(await header.innerText(), /Qwen 27B[\s\S]*불러오는 중/);
+        await page.getByText(/준비가 끝나면 원문 검색/).waitFor();
+        assert.ok((await search.isDisabled()) && (await preview.isDisabled()));
+        await page.getByLabel("심볼·파일 검색어").fill("compute_invoice_total");
+        await page.getByLabel("심볼·파일 검색어").press("Enter");
+        assert.ok(await page.getByLabel("등록할 외부 파일의 호스트 경로").isEnabled());
+        assert.ok(await page.getByRole("button", { name: "인덱스 생성·갱신", exact: true }).isEnabled());
+        finish();
+        await header.getByText("실행 중").waitFor();
+        assert.ok((await search.isEnabled()) && (await preview.isEnabled()));
+        assert.equal(await page.getByLabel("심볼·파일 검색어").inputValue(), "compute_invoice_total");
+    } finally {
+        finish();
+        await page.unroute(list);
+        await page.unroute(select);
+    }
+});

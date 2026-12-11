@@ -1,0 +1,121 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{2}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1}연구 배경: 왜 전체 코드를 다 읽힐 수 없는가?}{2}{subsection.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2}해결 전략: R0 인덱스의 핵심 아이디어}{3}{subsection.1.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.3}오류 원인 분리: 검색의 문제인가, 모델의 문제인가?}{3}{subsection.1.3}\protected@file@percent }
+\citation{jones1972}
+\citation{jones1972}
+\citation{jones1972}
+\citation{salton1988term}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.4}보고서의 구성}{4}{subsection.1.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Background and Related Work}{4}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}단어의 구별력: 흔한 단어보다 드문 단어가 중요하다}{4}{subsection.2.1}\protected@file@percent }
+\newlabel{eq:sj}{{1}{4}{단어의 구별력: 흔한 단어보다 드문 단어가 중요하다}{equation.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces 200편 중 어느 두 용어가 겹치는지에 따른 검색 점수의 차이. Spärck Jones의 Cranfield 예를 도식화하였다~\cite  {jones1972}.}}{4}{figure.1}\protected@file@percent }
+\newlabel{fig:specificity}{{1}{4}{200편 중 어느 두 용어가 겹치는지에 따른 검색 점수의 차이. Spärck Jones의 Cranfield 예를 도식화하였다~\cite {jones1972}}{figure.1}{}}
+\citation{manning2008ir}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}용어 빈도(TF)와 역문서 빈도(IDF)의 결합}{5}{subsection.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}문서 검색에서 코드 원문 검색으로의 확장}{5}{subsection.2.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces 파일 하나에서 만든 R0 후보 세 개. 오른쪽의 행 번호는 왼쪽 원문에서 가져온 범위이다.}}{5}{table.1}\protected@file@percent }
+\newlabel{tab:candidate-example}{{1}{5}{파일 하나에서 만든 R0 후보 세 개. 오른쪽의 행 번호는 왼쪽 원문에서 가져온 범위이다}{table.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}Proposed System: R0 인덱스의 동작 원리}{5}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}전체 동작 흐름 한눈에 보기}{6}{subsection.3.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces R0 인덱스의 생성 과정(질문 전)과 질문에 따른 원문 검색 과정(질문 후)}}{6}{figure.2}\protected@file@percent }
+\newlabel{fig:pipeline}{{2}{6}{R0 인덱스의 생성 과정(질문 전)과 질문에 따른 원문 검색 과정(질문 후)}{figure.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}1단계(질문 전): 코드 선언 추출과 후보 구성}{6}{subsection.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.1}파일에서 심볼과 정확한 위치 추출}{6}{subsubsection.3.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.2}정적 참조 추적과 미해결 참조}{7}{subsubsection.3.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.2.3}단독 후보(원자 후보)와 묶음 후보(확장 후보)의 생성}{8}{subsubsection.3.2.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces 합성 프로젝트 \texttt  {eval\_pricing}에서 수량 상한까지의 정적 참조. 확장 후보의 11개 심볼 중 위의 반환값을 설명하는 세 심볼을 표시하였다.}}{8}{figure.3}\protected@file@percent }
+\newlabel{fig:cross}{{3}{8}{합성 프로젝트 \texttt {eval\_pricing}에서 수량 상한까지의 정적 참조. 확장 후보의 11개 심볼 중 위의 반환값을 설명하는 세 심볼을 표시하였다}{figure.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}2단계(질문 후): TF-IDF 기반 검색 순위 계산}{8}{subsection.3.3}\protected@file@percent }
+\newlabel{sec:symbol-method}{{3.3}{8}{2단계(질문 후): TF-IDF 기반 검색 순위 계산}{subsection.3.3}{}}
+\newlabel{sec:fieldnote-question}{{3.3}{8}{2단계(질문 후): TF-IDF 기반 검색 순위 계산}{subsection.3.3}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.3.1}단어 추출 및 후보 내 빈도(TF) 계산}{8}{subsubsection.3.3.1}\protected@file@percent }
+\newlabel{eq:localtf}{{2}{8}{단어 추출 및 후보 내 빈도(TF) 계산}{equation.2}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.3.2}전체 후보 기준 희소도(IDF) 계산}{9}{subsubsection.3.3.2}\protected@file@percent }
+\newlabel{eq:tfidf}{{3}{9}{전체 후보 기준 희소도(IDF) 계산}{equation.3}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.3.3}후보 벡터 생성 (사전 저장)}{9}{subsubsection.3.3.3}\protected@file@percent }
+\newlabel{eq:raw-weight}{{4}{9}{후보 벡터 생성 (사전 저장)}{equation.4}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.3.4}질문 벡터 생성 (실시간)}{9}{subsubsection.3.3.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.3.5}길이 정규화(L2 Normalization)}{9}{subsubsection.3.3.5}\protected@file@percent }
+\newlabel{sec:fieldnote-normalize}{{3.3.5}{9}{길이 정규화(L2 Normalization)}{subsubsection.3.3.5}{}}
+\newlabel{eq:norm}{{5}{9}{길이 정규화(L2 Normalization)}{equation.5}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.3.6}단어별 기여도 합산 및 최종 순위 결정}{10}{subsubsection.3.3.6}\protected@file@percent }
+\newlabel{eq:cos}{{6}{10}{단어별 기여도 합산 및 최종 순위 결정}{equation.6}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces 후보 하나의 점수 계산. 질문과 \texttt  {classifyPeak} 후보(\texttt  {archive.js} 2--8행)에 공통으로 등장한 9개 단어의 기여도를 모두 더하면 총점 0.34572가 된다.}}{10}{table.2}\protected@file@percent }
+\newlabel{tab:real-vector}{{2}{10}{후보 하나의 점수 계산. 질문과 \texttt {classifyPeak} 후보(\texttt {archive.js} 2--8행)에 공통으로 등장한 9개 단어의 기여도를 모두 더하면 총점 0.34572가 된다}{table.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.4}3단계(결과 전달): 예산 내 원문 선별과 출처 확인}{10}{subsection.3.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.4.1}자동 선별 규칙과 token 예산 적용}{10}{subsubsection.3.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.4.2}원문 읽기와 실제 UI에서의 확인}{11}{subsubsection.3.4.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces 함수명 \texttt  {classifyPeak}만 검색했을 때의 정의와 호출 위치. 점수와 줄 범위는 Fieldnote 원문으로 계산하였다.}}{11}{figure.4}\protected@file@percent }
+\newlabel{fig:fieldnote}{{4}{11}{함수명 \texttt {classifyPeak}만 검색했을 때의 정의와 호출 위치. 점수와 줄 범위는 Fieldnote 원문으로 계산하였다}{figure.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Local Desk의 Symbol Bundle 실제 화면. Fieldnote 시연 안내서 5쪽에서 원문 패널을 발췌하였다.}}{12}{figure.5}\protected@file@percent }
+\newlabel{fig:screen}{{5}{12}{Local Desk의 Symbol Bundle 실제 화면. Fieldnote 시연 안내서 5쪽에서 원문 패널을 발췌하였다}{figure.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.5}적용 범위, 한계 및 계산 비용}{12}{subsection.3.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}System Architecture: 컴포넌트 간 메시지와 실행 흐름}{12}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}핵심 컴포넌트와 역할 분리}{12}{subsection.4.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces 사용자 질문 하나가 Local Desk의 네 컴포넌트를 거치며 처리되는 메시지 흐름}}{13}{figure.6}\protected@file@percent }
+\newlabel{fig:arch-flow}{{6}{13}{사용자 질문 하나가 Local Desk의 네 컴포넌트를 거치며 처리되는 메시지 흐름}{figure.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}질문 하나가 시스템을 도는 6단계 메시지 흐름}{13}{subsection.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {4.2.1}1단계: 실행 요청 및 이벤트 스트림 구독 (UI $\to $ Host)}{13}{subsubsection.4.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {4.2.2}2단계: R0 검색 및 컨텍스트 예산 계획 (Host $\leftrightarrow $ Context Service)}{13}{subsubsection.4.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {4.2.3}3단계: 최종 프롬프트 검증 및 모델 호출 (Host $\to $ Context Service $\to $ 로컬 LLM)}{14}{subsubsection.4.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {4.2.4}4단계: 도구 호출과 포인터 치환 (로컬 LLM $\leftrightarrow $ Host $\leftrightarrow $ Context Service)}{14}{subsubsection.4.2.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {4.2.5}5단계: 응답 스트리밍 및 이벤트 변환 (로컬 LLM $\to $ Host $\to $ UI)}{14}{subsubsection.4.2.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {4.2.6}6단계: 종료, 출처 기록 및 재연결 복구 (Host $\to $ UI)}{14}{subsubsection.4.2.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}이 메시지 구조가 가지는 설계상 이점}{14}{subsection.4.3}\protected@file@percent }
+\citation{hui2024qwen25coder}
+\citation{chen2021codex}
+\citation{liu2023evalplus}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Evaluation: 얼마나 좋아졌는가}{15}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}전체 성능 개선 요약}{15}{subsection.5.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces 세 가지 정량 과제에서 전체 원문 입력 대비 R0의 입력량·응답 시간·정확도 변화 요약}}{15}{table.3}\protected@file@percent }
+\newlabel{tab:exec-summary}{{3}{15}{세 가지 정량 과제에서 전체 원문 입력 대비 R0의 입력량·응답 시간·정확도 변화 요약}{table.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}평가 질문 및 실험 환경}{15}{subsection.5.2}\protected@file@percent }
+\newlabel{sec:artifacts}{{5.2}{15}{평가 질문 및 실험 환경}{subsection.5.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces R0 평가에 사용한 네 가지 과제와 측정 항목}}{16}{table.4}\protected@file@percent }
+\newlabel{tab:sets}{{4}{16}{R0 평가에 사용한 네 가지 과제와 측정 항목}{table.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}코드 과제에서의 R0 세부 평가}{16}{subsection.5.3}\protected@file@percent }
+\newlabel{sec:eval-symbol}{{5.3}{16}{코드 과제에서의 R0 세부 평가}{subsection.5.3}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {5.3.1}Fieldnote: 검색 단계 검증과 언어 간극 확인}{16}{subsubsection.5.3.1}\protected@file@percent }
+\newlabel{sec:symbol-easy}{{5.3.1}{16}{Fieldnote: 검색 단계 검증과 언어 간극 확인}{subsubsection.5.3.1}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {5.3.2}합성 Python: 파일이 커질수록 돋보이는 입력 절감과 정확도 향상}{16}{subsubsection.5.3.2}\protected@file@percent }
+\newlabel{sec:symbol-medium}{{5.3.2}{16}{합성 Python: 파일이 커질수록 돋보이는 입력 절감과 정확도 향상}{subsubsection.5.3.2}{}}
+\newlabel{sec:symbol-comparison}{{5.3.2}{16}{합성 Python: 파일이 커질수록 돋보이는 입력 절감과 정확도 향상}{subsubsection.5.3.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces 같은 96문항에서 파일 크기에 따른 R0와 대상 파일 전체 입력의 비교. 입력은 질문당 총 입력 token의 평균이며, 시간은 확장 파일에서 문항별 3회 반복의 중앙값을 평균한 값이다.}}{16}{table.5}\protected@file@percent }
+\newlabel{tab:symbol-scale}{{5}{16}{같은 96문항에서 파일 크기에 따른 R0와 대상 파일 전체 입력의 비교. 입력은 질문당 총 입력 token의 평균이며, 시간은 확장 파일에서 문항별 3회 반복의 중앙값을 평균한 값이다}{table.5}{}}
+\citation{liu2023evalplus}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {5.3.3}오답 원인 진단: 근거는 99.0\% 찾았지만 모델 추론이 틀린 경우}{17}{subsubsection.5.3.3}\protected@file@percent }
+\newlabel{sec:symbol-hard}{{5.3.3}{17}{오답 원인 진단: 근거는 99.0\% 찾았지만 모델 추론이 틀린 경우}{subsubsection.5.3.3}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {5.3.4}HumanEval+: 대규모 명세 공간에서의 코드 생성}{17}{subsubsection.5.3.4}\protected@file@percent }
+\newlabel{sec:symbol-humaneval}{{5.3.4}{17}{HumanEval+: 대규모 명세 공간에서의 코드 생성}{subsubsection.5.3.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces HumanEval+ 공개 명세 164개로 구성한 workspace에서의 코드 생성 결과. 통과는 기본 테스트와 강화된 추가 테스트를 모두 통과한 경우이다.}}{17}{table.6}\protected@file@percent }
+\newlabel{tab:symbol-humaneval}{{6}{17}{HumanEval+ 공개 명세 164개로 구성한 workspace에서의 코드 생성 결과. 통과는 기본 테스트와 강화된 추가 테스트를 모두 통과한 경우이다}{table.6}{}}
+\citation{dasigi2021qasper}
+\citation{shaham2022scrolls}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {5.3.5}원인 분석: R0가 HumanEval+에서 좋은 결과를 낸 이유}{18}{subsubsection.5.3.5}\protected@file@percent }
+\newlabel{sec:humaneval-why}{{5.3.5}{18}{원인 분석: R0가 HumanEval+에서 좋은 결과를 낸 이유}{subsubsection.5.3.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}비정형 긴 문서 QA로의 확장: QASPER 실험}{18}{subsection.5.4}\protected@file@percent }
+\newlabel{sec:qasper}{{5.4}{18}{비정형 긴 문서 QA로의 확장: QASPER 실험}{subsection.5.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {7}{\ignorespaces QASPER 984문항에서 답변 모델을 고정하고 검색 방식만 바꾼 결과}}{19}{table.7}\protected@file@percent }
+\newlabel{tab:qasper}{{7}{19}{QASPER 984문항에서 답변 모델을 고정하고 검색 방식만 바꾼 결과}{table.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}종합 평가: 언제 R0가 유리하고, 무엇이 한계인가?}{19}{subsection.5.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces 비교 조건의 전체 원문 입력을 100\%로 보았을 때의 R0 평균 입력. 첫 두 행은 합성 코드, 셋째 행은 HumanEval+, 마지막 행은 QASPER이다.}}{19}{figure.7}\protected@file@percent }
+\newlabel{fig:relative-input}{{7}{19}{비교 조건의 전체 원문 입력을 100\%로 보았을 때의 R0 평균 입력. 첫 두 행은 합성 코드, 셋째 행은 HumanEval+, 마지막 행은 QASPER이다}{figure.7}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Conclusion}{20}{section.6}\protected@file@percent }
+\bibstyle{unsrt}
+\bibdata{references}
+\bibcite{jones1972}{1}
+\bibcite{salton1988term}{2}
+\bibcite{manning2008ir}{3}
+\bibcite{hui2024qwen25coder}{4}
+\bibcite{chen2021codex}{5}
+\bibcite{liu2023evalplus}{6}
+\bibcite{dasigi2021qasper}{7}
+\bibcite{shaham2022scrolls}{8}
+\@writefile{toc}{\contentsline {section}{\numberline {7}References}{21}{section.7}\protected@file@percent }
+\gdef \@abspage@last{21}

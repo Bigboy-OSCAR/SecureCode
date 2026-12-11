@@ -7,7 +7,7 @@ import { SseClient } from "../api/events/sseClient.js";
 import type { UiPointer } from "../api/mappers/pointerMapper.js";
 import { Button, Modal } from "../components/index.js";
 import { DeskIcon } from "../components/DeskIcon.js";
-import { useDeskWorkspace, type DeskChat as Chat } from "../features/workspace/hooks/useDeskWorkspace.js";
+import { useDeskWorkspace } from "../features/workspace/hooks/useDeskWorkspace.js";
 import { useDeskModels } from "../features/workspace/hooks/useDeskModels.js";
 import { DeskSidebar } from "../features/workspace/components/DeskSidebar.js";
 import { ChatRemovalNotice } from "../features/workspace/components/ChatRemovalNotice.js";
@@ -30,7 +30,7 @@ export function LiveApp(): React.JSX.Element {
     const models = useDeskModels(desk.connected);
     const [dialog, setDialog] = useState<Dialog>(null);
     const [historyOpen, setHistoryOpen] = useState(false);
-    const [historyChat, setHistoryChat] = useState<Chat | null>(null);
+    const [historyChatId, setHistoryChatId] = useState<string | null>(null);
     const [contextOpen, setContextOpen] = useState(false);
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [runtimePointerRuns, setRuntimePointerRuns] = useState<Readonly<Record<string, string>>>({});
@@ -60,8 +60,11 @@ export function LiveApp(): React.JSX.Element {
     }, []);
     const activeModel = models.models?.items.find((item) => item.model_id === models.models?.active_model_id);
     const configuredModel = desk.settings?.provider.configured ? desk.settings.provider.model_id : null;
-    const modelName = activeModel?.display_name ?? configuredModel ?? "모델 선택 필요";
     const modelLoading = !!models.loading || models.models?.status === "loading";
+    const requestedModel = models.models?.items.find((item) => item.model_id === models.loading);
+    const modelName = modelLoading
+        ? (requestedModel?.display_name ?? models.loading ?? "로컬 모델")
+        : (activeModel?.display_name ?? configuredModel ?? "모델 선택 필요");
     const modelReady =
         !modelLoading &&
         models.models?.status !== "error" &&
@@ -191,14 +194,9 @@ export function LiveApp(): React.JSX.Element {
                     {historyOpen ? (
                         <HistoryPanel
                             api={api}
-                            chat={
-                                historyChat &&
-                                desk.chats.some((item) => item.session.session_id === historyChat.session.session_id)
-                                    ? historyChat
-                                    : null
-                            }
+                            chat={desk.chats.find((item) => item.session.session_id === historyChatId) ?? null}
                             chats={desk.chats}
-                            onSelect={setHistoryChat}
+                            onSelect={(selected) => setHistoryChatId(selected.session.session_id)}
                             onClose={() => setHistoryOpen(false)}
                             onContinue={(session) => {
                                 desk.setSession(session);
@@ -222,6 +220,7 @@ export function LiveApp(): React.JSX.Element {
                             <LiveContextPanel
                                 api={api}
                                 connected={desk.connected}
+                                modelLoading={modelLoading}
                                 workspaceId={desk.workspace?.workspace_id ?? null}
                                 sessionId={desk.session?.session_id ?? null}
                                 index={index.status}
@@ -267,7 +266,7 @@ export function LiveApp(): React.JSX.Element {
                 chats={desk.chats}
                 onClose={() => setDialog(null)}
                 onSelect={(selected) => {
-                    setHistoryChat(selected);
+                    setHistoryChatId(selected.session.session_id);
                     setHistoryOpen(true);
                     setContextOpen(false);
                     setDialog(null);

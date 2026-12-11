@@ -19,39 +19,64 @@ export function IndexDialog({ open, onClose, api, workspaces, selectedId, onUpda
     const [jobs, setJobs] = useState<Record<string, IndexStatusResponse>>({});
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [pollError, setPollError] = useState<string | null>(null);
     useEffect(() => {
-        if (selectedId) setSelected([selectedId]);
+        setSelected(selectedId ? [selectedId] : []);
         setError(null);
     }, [selectedId]);
+    useEffect(() => {
+        const existing = new Set(workspaces.map((workspace) => workspace.workspace_id));
+        setSelected((ids) => ids.filter((id) => existing.has(id)));
+        setJobs((current) => Object.fromEntries(Object.entries(current).filter(([id]) => existing.has(id))));
+    }, [workspaces]);
     useEffect(() => {
         const pending = Object.entries(jobs).filter(
             ([, job]) => job.index_status === "queued" || job.index_status === "indexing",
         );
-        if (!pending.length) return;
-        const timer = setTimeout(() => {
-            void Promise.all(pending.map(async ([id]) => [id, await api.getIndexStatus(id)] as const))
-                .then((items) => {
-                    setJobs((current) => ({ ...current, ...Object.fromEntries(items) }));
-                    onUpdated();
-                })
-                .catch((failure: unknown) =>
-                    setError(formatApiFailure(failure, "인덱스 진행 상태를 확인하지 못했습니다.")),
-                );
-        }, 1000);
-        return () => clearTimeout(timer);
+        if (!pending.length) {
+            setPollError(null);
+            return;
+        }
+        let active = true;
+        let timer = setTimeout(() => void poll(), 1000);
+        async function poll(): Promise<void> {
+            const results = await Promise.allSettled(
+                pending.map(async ([id]) => [id, await api.getIndexStatus(id)] as const),
+            );
+            if (!active) return;
+            const updates = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+            const failure = results.find((result) => result.status === "rejected");
+            setPollError(failure ? formatApiFailure(failure.reason, "인덱스 진행 상태를 확인하지 못했습니다.") : null);
+            if (updates.length) {
+                setJobs((current) => ({ ...current, ...Object.fromEntries(updates) }));
+                onUpdated();
+            } else {
+                timer = setTimeout(() => void poll(), 3000);
+            }
+        }
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
     }, [api, jobs, onUpdated]);
     const start = async (): Promise<void> => {
         setBusy(true);
         setError(null);
+        setPollError(null);
         setJobs({});
         try {
+            const failures: string[] = [];
             for (const id of selected) {
-                const result = await api.startIndex(id, { idempotency_key: createIdempotencyKey() });
-                setJobs((current) => ({ ...current, [id]: result }));
+                try {
+                    const result = await api.startIndex(id, { idempotency_key: createIdempotencyKey() });
+                    setJobs((current) => ({ ...current, [id]: result }));
+                } catch (failure) {
+                    const name = workspaces.find((item) => item.workspace_id === id)?.display_name ?? id;
+                    failures.push(`${name} · ${formatApiFailure(failure, "인덱스 생성을 시작하지 못했습니다.")}`);
+                }
             }
+            if (failures.length) setError(failures.join(" / "));
             onUpdated();
-        } catch (failure) {
-            setError(formatApiFailure(failure, "인덱스 생성을 시작하지 못했습니다."));
         } finally {
             setBusy(false);
         }
@@ -142,6 +167,7 @@ export function IndexDialog({ open, onClose, api, workspaces, selectedId, onUpda
                     </div>
                 ))}
                 {error ? <p role="alert">{error}</p> : null}
+                {pollError ? <p role="status">{pollError} 진행 상태를 다시 확인하는 중입니다.</p> : null}
                 <p className="muted-copy">
                     모든 작업은 로컬에서 처리됩니다. 완료 후 새 인덱스로 교체하며, 실패하면 기존 인덱스를 유지합니다.
                 </p>

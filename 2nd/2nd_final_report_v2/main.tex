@@ -1,0 +1,197 @@
+% !TeX program = pdflatex
+% Build from this directory with: latexmk -pdf main.tex
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=25mm]{geometry}
+\usepackage{kotex}
+\usepackage{booktabs,tabularx,array,ragged2e,enumitem,amsmath}
+\usepackage{graphicx,xcolor,tikz,listings,placeins,fvextra}
+\AtBeginDocument{\lstset{upquote=false}}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric}
+\usepackage{xurl}
+\usepackage[unicode,hidelinks]{hyperref}
+\hypersetup{pdftitle={로컬 코드 어시스턴스를 위한 R0 인덱스의 설계와 평가},pdfsubject={2학기 졸업 프로젝트 최종보고서}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcommand{\codepath}[1]{\path{#1}}
+\definecolor{sourceink}{HTML}{224B64}
+\definecolor{sourceline}{HTML}{B3C4CC}
+\definecolor{sourcebg}{HTML}{F4F7F8}
+\definecolor{accentteal}{HTML}{286D70}
+\setlist[itemize]{leftmargin=*,topsep=3pt,itemsep=2pt}
+\setlist[enumerate]{leftmargin=*,topsep=3pt,itemsep=2pt}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible,keepspaces=true,
+ frame=single,framerule=0.45pt,rulecolor=\color{sourceline},backgroundcolor=\color{sourcebg},
+ xleftmargin=0.5em,framexleftmargin=0.5em,aboveskip=0.65em,belowskip=0.6em,showstringspaces=false}
+\newcommand{\rfigure}[3]{\begin{figure}[htbp]\centering\input{fig/#1}\caption{#2}\label{#3}\end{figure}}
+\newcommand{\takeawaybox}[2]{%
+\par\medskip\noindent
+\begin{tikzpicture}
+\node[draw=sourceline,fill=sourcebg,rounded corners=2.5pt,inner sep=9pt,text width=\dimexpr\linewidth-20pt\relax,align=left]{%
+  \textcolor{sourceink}{\textbf{#1}}\par\smallskip
+  \small #2
+};
+\end{tikzpicture}\par\medskip
+}
+\setcounter{topnumber}{3}
+\renewcommand{\topfraction}{.88}
+\renewcommand{\textfraction}{.10}
+\renewcommand{\floatpagefraction}{.76}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\title{로컬 코드 어시스턴스를 위한 R0 인덱스의 설계와 평가}
+\author{\small 2026학년도 2학기 졸업 프로젝트 최종보고서\\[2pt]\small 프로젝트 저장소: \url{https://github.com/Bigboy-OSCAR/SecureCode}}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+기업의 내부 소스 코드는 보안 정책상 외부 클라우드 AI 서비스로 전송하기 어려워 개발자 장비에서 직접 동작하는 로컬 언어 모델이 요구된다. 그러나 로컬 모델은 한 번에 읽을 수 있는 입력 길이(context window)가 제한적이며, 질문과 무관한 코드까지 함께 입력하면 응답 시간이 급격히 늘어난다. 반대로 특정 파일 하나만 전달하면 다른 파일에 정의된 함수나 상수 근거가 빠져 오답이 발생한다.
+
+본 보고서는 이 문제를 해결하기 위해 \textbf{Local Desk}에 구현한 \textbf{R0 인덱스}의 설계, 동작 원리 및 성능 평가 결과를 제시한다. R0(요약 없는 원문 계층)는 질문을 받기 전에 소스 코드에서 함수·클래스·상수 등의 선언과 정확한 위치를 추출하고, 정적 분석으로 확인된 참조 관계를 따라 함께 읽을 코드를 후보 단위로 묶어 둔다. 이후 사용자의 질문이 들어오면 단어의 출현 빈도(TF)와 희소도(IDF)를 결합한 코사인 유사도로 후보 순위를 계산하고, 정해진 token 예산 안에서 가장 관련성이 높은 코드 원문과 파일 위치(경로·줄 번호)를 모델에 전달한다.
+
+다양한 과제에서 전체 원문 입력 방식과 비교한 결과, R0는 필요한 범위가 좁고 명확할수록 뚜렷한 효율 개선을 보였다. 164개 함수 명세 중 지정된 함수를 구현하는 \textbf{HumanEval+} 실험에서는 평균 입력이 24,694.6에서 1,108.1 token으로 \textbf{95.51\% 감소}하고, 평균 질의 시간은 299.14초에서 47.00초로 \textbf{84.29\% 단축}되었다(테스트 통과율 142/164 $\to$ 148/164, 차이의 95\% 신뢰구간은 0을 포함). 불필요한 코드가 추가된 \textbf{확장 Python 프로젝트} 96문항에서는 입력이 \textbf{72.7\%} 줄고 시간은 14.35초에서 5.00초로 줄었으며, 정답 수도 15개에서 25개로 늘었다. 반면 논문에서 근거 문단을 찾아야 하는 \textbf{QASPER} 984문항에서는 입력을 \textbf{77.2\%} 줄였으나 핵심 문단 누락으로 답변 F1이 44.51점에서 34.13점으로 하락하였다. 본 보고서는 이러한 상반된 결과를 ‘검색 단계의 근거 회수 여부’와 ‘모델의 추론 단계 오류’로 분리하여 해석하고, R0 인덱스의 실용적 적용 범위와 한계를 규명한다.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction}
+\subsection{연구 배경: 왜 전체 코드를 다 읽힐 수 없는가?}
+소프트웨어를 유지보수하는 개발자는 “특정 입력에서 프로그램이 왜 이 값을 반환하는가?”와 같은 질문을 자주 마주한다. 화면에 나타난 현상은 설명할 수 있어도, 그 동작을 결정하는 함수의 정확한 이름이나 정의 위치를 일일이 기억하기는 어렵다. 코드 어시스턴스가 이러한 질문에 답하려면 먼저 프로젝트 전체에서 질문과 관련된 코드를 정확히 찾아내야 한다. 특히 하나의 기능이 여러 파일에 나뉘어 구현되어 있다면, 처음 찾은 함수가 호출하는 다른 함수나 참조하는 상수의 정의까지 함께 따라가야 비로소 완전한 답을 낼 수 있다.
+
+본 연구는 보안상 외부 서버로 코드를 보낼 수 없는 환경에서 동작하는 \textbf{로컬 코드 어시스턴스(Local Desk)}를 대상으로 한다. 로컬 대규모 언어 모델(large language model, LLM)은 데이터를 외부로 유출하지 않는다는 장점이 있지만, 입력 처리에서 뚜렷한 물리적 제약을 안고 있다.
+
+\begin{itemize}
+\item \textbf{제한된 입력 한도(Context Window).} 로컬 모델이 한 번의 호출에서 처리할 수 있는 텍스트 단위인 \textbf{token} 수에는 상한이 있다. 이 공간에는 질문과 지시문, 모델이 생성할 답변까지 함께 들어가므로 실제 코드 원문에 할당할 수 있는 분량은 전체 한도보다 훨씬 작다.
+\item \textbf{연산 시간과 비용의 급증.} 프로젝트 전체가 입력 한도 안에 들어가더라도 질문과 무관한 코드까지 모두 모델에 넣으면, 로컬 장비에서 이를 읽고 처리하는 데 수 분 이상의 시간이 걸린다.
+\item \textbf{단일 파일 입력의 한계.} 그렇다고 개발자가 열어 둔 파일 하나만 통째로 전달하면, 다른 파일에 정의된 상수 값이나 하위 함수의 본문이 빠져 정확한 동작을 판단할 수 없다.
+\end{itemize}
+
+결국 로컬 코드 어시스턴스의 핵심 과제는 다음 한 문장으로 요약된다.
+
+\begin{quote}
+\emph{개발자의 질문에 답하는 데 꼭 필요한 코드만 프로젝트에서 찾아내어, 제한된 token 예산 안에 그 원문과 출처 위치를 어떻게 함께 제공할 것인가?}
+\end{quote}
+
+\subsection{해결 전략: R0 인덱스의 핵심 아이디어}
+이 문제를 해결하기 위해 본 연구는 Local Desk에 \textbf{R0 인덱스}를 설계·구현하였다. 이름의 ‘R0’는 요약을 거치지 않은 0계층 원문(raw source)을 직접 다룬다는 의미를 담고 있다. R0는 책의 색인(index)처럼 동작하며, 전체 과정을 \textbf{질문을 받기 전(색인 구축)}과 \textbf{질문을 받은 후(원문 검색)} 두 단계로 나눈다.
+
+\begin{enumerate}
+\item \textbf{사전 준비(색인 구축):} 질문을 받기 전에 프로젝트의 모든 파일에서 함수·클래스·상수 같은 선언을 추출한다. 이때 각 선언의 원문과 정확한 위치(파일 경로, 줄 번호, 바이트 범위)를 기록하고, 정적 분석으로 확인한 참조 관계를 따라 함께 읽어야 할 선언들을 묶어 \textbf{검색 후보}를 만든다.
+\item \textbf{실시간 검색(원문 선별):} 개발자의 질문이 들어오면 질문과 각 후보에 담긴 단어의 분포(TF-IDF)를 비교해 점수를 매긴다. 그중 가장 점수가 높은 후보부터 허용된 \textbf{원문 예산(token 한도)} 안에 들어갈 만큼만 골라, 파일 경로 및 줄 번호와 함께 로컬 LLM에 전달한다.
+\end{enumerate}
+
+이 방식을 사용하면 모델은 질문에 답하는 데 필요한 핵심 코드만 짧고 빠르게 읽을 수 있고, 개발자 역시 함께 반환된 파일 경로와 줄 번호를 열어 모델의 답변이 실제 어느 코드에 근거했는지 즉시 검증할 수 있다.
+
+\subsection{오류 원인 분리: 검색의 문제인가, 모델의 문제인가?}
+로컬 어시스턴스가 틀린 답을 냈을 때, 무작정 검색 방식을 바꾸거나 모델을 교체하기 전에 \textbf{어느 단계에서 실패했는지}를 구분해야 한다. 본 보고서는 전체 파이프라인의 실패 원인을 다음 네 가지로 나누어 진단한다.
+
+\begin{enumerate}
+\item \textbf{표현의 불일치(검색 단계):} 개발자는 “레벨 주의”처럼 화면에 보이는 일상어로 묻지만, 실제 코드에는 \texttt{classifyPeak}처럼 영문 식별자나 약어가 쓰인다. 질문과 코드 사이에 겹치는 단어가 없으면 단어 기반 검색에서 필요한 함수가 빠질 수 있다.
+\item \textbf{근거의 분산(후보 구성 단계):} 조건을 검사하는 함수와 그 조건에 쓰이는 기준 상수가 서로 다른 파일에 흩어져 있고, 정적 분석기가 둘의 연결을 찾지 못하면 핵심 기준값이 묶음에서 누락된다.
+\item \textbf{예산 초과로 인한 누락(선별 단계):} 검색 순위에서 1, 2위를 차지한 후보라도 원문 길이가 남은 token 예산을 넘기면 모델 입력에서 제외된다. 즉, 순위표 상단에 오른 것과 모델이 실제로 읽은 것은 다르다.
+\item \textbf{추론 단계의 오류(답변 생성 단계):} 답을 내는 데 필요한 모든 코드가 모델 입력에 정상적으로 포함되었더라도, 로컬 LLM이 조건문 순서를 잘못 해석하거나 산술 계산을 틀려 오답을 낼 수 있다. 이 경우 검색 대상을 아무리 늘려도 오답은 고쳐지지 않는다.
+\end{enumerate}
+
+\subsection{보고서의 구성}
+이어지는 \textbf{2장}에서는 단어의 구별력과 출현 빈도를 숫자로 계산하는 정보검색 이론(IDF와 TF-IDF)이 어떻게 코드 원문 검색으로 확장되는지 살펴본다. \textbf{3장}에서는 R0 인덱스가 소스 코드를 파싱해 후보를 묶고, 실제 질문에 대해 순위를 매겨 원문을 꺼내오기까지의 전 과정을 예제 프로젝트와 함께 단계별로 따라간다. \textbf{4장}에서는 이 R0 엔진이 실제 Local Desk 시스템의 UI·Host·Context Service·로컬 LLM 사이에서 어떤 메시지를 주고받으며 동작하는지 실행 흐름을 따라간다. \textbf{5장}에서는 전체 실험에서 R0가 입력량·응답 시간·정확도를 얼마나 개선했는지 종합 비교표와 과제별 세부 분석을 통해 확인한다. 마지막으로 \textbf{6장}에서 연구의 결론과 향후 과제를 정리한다.
+
+\section{Background and Related Work}
+R0가 질문과 가장 관련 있는 코드를 고르기 위해 사용하는 핵심 원리는 정보검색(information retrieval)의 \textbf{TF-IDF} 가중치와 \textbf{코사인 유사도}다. 이 장에서는 왜 단순한 단어 일치 횟수만으로는 좋은 검색 결과를 얻기 어려운지, 그리고 문서 검색의 고전적 원리가 어떻게 코드 원문 묶음 검색에 적용되는지 차례로 설명한다.
+
+\subsection{단어의 구별력: 흔한 단어보다 드문 단어가 중요하다}
+코드에서 \texttt{return}처럼 거의 모든 함수에 들어가는 단어와 \texttt{classifyPeak}처럼 특정 기능에만 등장하는 단어가 질문과 똑같이 한 번씩 겹쳤다고 가정해 보자. 단순히 일치한 단어의 개수만 세면 두 경우는 같은 점수를 받는다. 하지만 실제로 우리가 찾고 싶은 함수를 좁혀 주는 것은 후자다.
+
+Spärck Jones는 1972년 논문\footnote{프로젝트의 \texttt{ref/}에 보관한 PDF는 2004년 재수록본이다. 본 보고서는 최초 출판 서지인 \textit{Journal of Documentation}, 28권 1호, 11--21쪽을 인용한다.}에서 질의와 문서에 같은 단어가 등장했을 때, 그 단어가 전체 자료 집합에서 얼마나 드물게 나타나는지에 따라 검색 가치가 달라진다는 \textbf{용어 특이도(term specificity)} 개념을 제시하였다~\cite{jones1972}. 전체 200편의 문서 중 90편에서 보이는 단어보다 단 3편에서만 보이는 단어가 질의와 문서 양쪽에 동시에 나타났다면, 그 문서가 정답일 가능성이 훨씬 높다. 그렇다고 흔한 단어를 무조건 버리면 그 단어로만 연결되는 문서를 놓칠 수 있으므로, 각 단어의 희소도에 비례해 차등 점수를 주는 방식을 취했다.
+
+전체 문서 수를 $N$, 용어 $t$를 포함한 문서 수를 $n_t$라고 할 때(한 문서에 여러 번 나와도 $n_t$에는 1만 더함), 원 논문의 가중치 규칙은 다음과 같다.
+\begin{equation}
+ f(n)=\lceil\log_2 n\rceil,\qquad w_{\mathrm{SJ}}(t)=f(N)-f(n_t)+1 \quad(n_t\geq 1).
+ \label{eq:sj}
+\end{equation}
+식~\eqref{eq:sj}에 $N=200$을 대입하면 90편에 등장하는 흔한 단어($n_t=90$)는 $8-7+1=2$점을 얻는 반면, 3편에만 등장하는 드문 단어($n_t=3$)는 $8-2+1=7$점을 얻는다. 그림~\ref{fig:specificity}의 Cranfield 사례처럼, 문서 A와 B가 똑같이 질의의 단어 2개와 일치하더라도 전체 자료에서 더 드문 단어가 겹친 문서 B가 13점으로 8점인 문서 A를 앞선다. 단어의 의미를 미리 학습하지 않아도 자료 집합 내 분포만으로 검색 순위를 변별할 수 있는 것이다.
+\rfigure{fig-specificity}{200편 중 어느 두 용어가 겹치는지에 따른 검색 점수의 차이. Spärck Jones의 Cranfield 예를 도식화하였다~\cite{jones1972}.}{fig:specificity}
+
+\FloatBarrier
+\subsection{용어 빈도(TF)와 역문서 빈도(IDF)의 결합}
+단어의 희소도(IDF)만으로는 같은 단어를 스치듯 한 번 언급한 문서와 집중적으로 다룬 문서를 구별할 수 없다. Salton과 Buckley는 한 문서 안에서 특정 단어가 얼마나 자주 쓰였는지와 전체 문서 집합에서 그 단어가 얼마나 드문지를 함께 결합하는 가중치 체계를 정립하였다~\cite{salton1988term}.
+
+100편의 기술 문서에서 “요청 재시도”를 검색하는 상황을 생각해 보자.
+\begin{itemize}
+\item \textbf{용어 빈도(Term Frequency, TF):} 문서 A에는 ‘재시도’가 3번, 문서 B에는 1번 나온다. 단순 포함 여부만 보면 동점이지만, TF를 반영하면 그 주제를 반복해서 다룬 A가 더 높은 점수를 받는다.
+\item \textbf{역문서 빈도(Inverse Document Frequency, IDF):} 문서 A 안에 ‘요청’과 ‘재시도’가 똑같이 3번씩 나오더라도, 전체 100편 중 ‘요청’이 50편에 있고 ‘재시도’가 10편에만 있다면 ‘재시도’가 문서를 좁혀 주는 힘이 훨씬 크다. 전체 문서 수 $N$과 단어 $t$가 등장한 문서 수 $\mathrm{df}(t)$를 이용한 기본 TF-IDF 가중식은 다음과 같다~\cite{manning2008ir}.
+\end{itemize}
+\[
+  \mathrm{idf}(t)=\log_{10}\frac{N}{\mathrm{df}(t)}, \qquad
+  w(t,d)=\mathrm{tf}(t,d)\times\mathrm{idf}(t).
+\]
+이 식에 따르면 문서 A에서 ‘요청’의 가중치는 $3\times\log_{10}(100/50)\simeq 0.90$이지만, 더 드문 ‘재시도’의 가중치는 $3\times\log_{10}(100/10)=3$이 된다. 두 값을 곱함으로써 \emph{“한 문서 안에서 많이 다뤘는가(TF)”}와 \emph{“전체 문서 중 얼마나 희소한 단어인가(IDF)”}를 동시에 반영할 수 있다.
+
+\subsection{문서 검색에서 코드 원문 검색으로의 확장}
+R0는 위에서 살펴본 일반 문서의 TF-IDF 원리를 소스 코드 검색에 맞게 적용한다. 다만 코드에서는 ‘문서 한 편’에 해당하는 검색 단위를 파일 전체로 두지 않고, \textbf{선언과 참조 관계에 따라 묶은 코드 원문 후보}로 정의한다.
+
+언어별 구문 분석기가 파일에서 함수·클래스·상수 등 각 선언의 시작과 끝을 찾으면, R0는 두 가지 종류의 후보를 만든다. 하나는 해당 선언 하나만 담은 단독 후보이고, 다른 하나는 그 선언이 참조하는 다른 함수나 상수의 정의까지 함께 담은 묶음 후보이다. 서로 다른 파일에 있더라도 코드상 참조가 확인되면 하나의 후보로 묶일 수 있다.
+
+표~\ref{tab:candidate-example}의 \texttt{rules.py} 사례를 보자. 1행의 상수 \texttt{LIMIT}와 3--4행의 함수 \texttt{allowed}를 각각 단독으로 담으면 후보 2개가 만들어진다. 여기에 \texttt{allowed}가 4행에서 \texttt{LIMIT}를 참조하므로 둘을 함께 묶은 후보 1개가 추가되어 총 3개의 후보가 생성된다.
+
+\begin{table}[htbp]
+\centering\small
+\caption{파일 하나에서 만든 R0 후보 세 개. 오른쪽의 행 번호는 왼쪽 원문에서 가져온 범위이다.}
+\label{tab:candidate-example}
+\begin{minipage}[t]{.49\linewidth}
+\vspace{0pt}\textbf{\texttt{rules.py} 원문}
+\begin{lstlisting}[language=Python,basicstyle=\ttfamily\footnotesize,numbers=left,numberstyle=\scriptsize,numbersep=5pt,xleftmargin=1.5em,frame=none,backgroundcolor={},aboveskip=4pt,belowskip=0pt]
+LIMIT = 20
+
+def allowed(qty):
+    return qty > 0 and qty <= LIMIT
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{.49\linewidth}
+\vspace{0pt}\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}lr@{}}
+\toprule
+후보에 포함된 선언 & 원문 범위 & \texttt{qty} 횟수\\
+\midrule
+\texttt{LIMIT} & 1행 & 0\\
+\texttt{allowed} & 3--4행 & 3\\
+\texttt{allowed}, \texttt{LIMIT} & 3--4행, 1행 & 3\\
+\bottomrule
+\end{tabular*}
+\end{minipage}
+\end{table}
+
+이 3개 후보를 전체 검색 대상으로 보면, \texttt{qty}는 \texttt{allowed} 단독 후보와 묶음 후보 두 곳에만 등장하므로 $\mathrm{DF}=2$가 된다. 각 후보 안에서 \texttt{qty}는 매개변수에 1번, 반환문에 2번 총 3번 나타나므로 이 횟수가 TF 계산에 쓰인다. R0는 여기서 한 걸음 더 나아가, 같은 단어가 지나치게 반복될 때 가중치가 폭증하지 않도록 TF에 로그를 취하고, 코드 길이가 긴 후보가 무조건 유리해지지 않도록 벡터 길이를 1로 정규화하여 코사인 유사도를 계산한다. 구체적인 수식과 실제 프로젝트에서의 동작 과정은 다음 장에서 자세히 따라간다.
+
+\input{system}
+\input{architecture}
+\input{evaluation}
+
+\FloatBarrier
+\section{Conclusion}
+본 보고서는 로컬 환경에서 실행되는 코드 어시스턴스가 제한된 입력 한도(context window)와 느린 추론 속도를 극복하기 위해 구현한 \textbf{R0 인덱스}의 설계와 동작 원리, 그리고 네 가지 과제에 대한 평가 결과를 제시하였다.
+
+R0는 질문을 받기 전에 소스 코드에서 선언(심볼)과 정확한 위치를 추출하고 정적 참조를 따라 단독(원자) 후보와 묶음(확장) 후보를 미리 구축한다. 질문이 들어오면 각 후보와 질문의 단어 분포를 TF-IDF 기반 코사인 유사도로 비교해 순위를 매기고, 허용된 token 예산 안에서 가장 관련성이 높은 원문과 출처 위치를 로컬 LLM에 전달한다.
+
+네 가지 과제 평가 결과, R0의 효과는 \textbf{질문이 가리키는 근거 범위가 얼마나 좁고 명확한가}에 따라 뚜렷하게 갈렸다.
+\begin{itemize}
+\item \textbf{큰 효율 개선과 정확도 유지·향상:} 목표 함수와 경로가 주어진 \textbf{HumanEval+} 164문항에서 R0는 평균 입력을 95.51\% 줄이고 평균 질의 시간을 299.14초에서 47.00초로 84.29\% 단축했으며, 테스트 통과율도 86.59\%에서 90.24\%로 유지·소폭 상승하였다(95\% 신뢰구간은 0 포함). 불필요한 보조 함수가 많은 \textbf{확장 Python 파일} 96문항에서도 입력 72.7\% 절감과 함께 정답 수가 15개에서 25개로 늘었다.
+\item \textbf{근거 회수 한계와 추론 단계의 과제:} 반면 비정형 논문에서 근거 문단을 찾아야 하는 \textbf{QASPER} 984문항에서는 입력을 77.2\% 줄였지만 핵심 문단이 예산에서 누락되는 사례가 발생해 답변 F1이 44.51점에서 34.13점으로 낮아졌다. 또한 합성 코드 실험에서는 R0가 필수 원문을 99.0\% 회수(94/96문항 모두 포함)하고도 모델의 추론 오류로 인해 69문항에서 오답이 발생하였다.
+\end{itemize}
+
+따라서 실제 로컬 코드 어시스턴스에서는 token 절감률만 볼 것이 아니라, 검색 단계에서 필수 근거가 빠지지 않았는지와 모델이 그 근거를 정확히 해석해 답했는지를 분리해 점검해야 한다. 본 연구에서 확인한 한계와 향후 과제는 다음과 같다.
+
+\begin{enumerate}
+\item \textbf{자연어 질의와 코드 식별자의 연결:} 현재 단어 추출 규칙은 한글만으로 된 질의(“최대 음량 경계값”)에서 검색 단어를 만들지 못해 빈 결과를 반환한다. 한국어 업무 용어와 프로젝트 내 영문 식별자를 연결하는 의미 기반 검색이나 동의어 매핑을 보완할 필요가 있다.
+\item \textbf{동적·전역 참조까지 아우르는 파일 간 연결:} 정적 구문 분석기가 확정하지 못하는 브라우저 전역 호출이나 동적 바인딩은 확장 후보에서 누락된다. 다중 언어 저장소에서 미해결 참조를 보완하고, 누락 가능성을 사용자에게 알리는 인터페이스가 필요하다.
+\item \textbf{검색 이후의 실행 기반 검증:} 원문이 모두 제공되어도 로컬 모델은 조건 분기나 산술 계산을 틀릴 수 있다. 답변이 인용한 함수를 작은 테스트 입력으로 직접 실행해 모델의 답변과 대조하는 검증 단계를 추가하면 추론 오류를 크게 줄일 수 있다.
+\item \textbf{대규모 저장소에서의 비용과 예산 민감도 분석:} 향후 실사용 규모의 대형 프로젝트에서 색인 생성·갱신 시간과 메모리 점유율을 측정하고, 과제별로 입력 절감과 근거 누락이 교차하는 최적의 token 예산 지점을 규명할 예정이다.
+\end{enumerate}
+
+\clearpage
+\section{References}
+\begingroup
+\renewcommand{\section}[2]{}
+\bibliographystyle{unsrt}
+\bibliography{references}
+\endgroup
+\end{document}
